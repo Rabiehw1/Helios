@@ -17,6 +17,8 @@
 #include <synchapi.h>
 
 // local includes
+#include "helios/process_audio.h"
+#include "helios/tv_game.h"
 #include "src/config.h"
 #include "src/logging.h"
 #include "src/platform/common.h"
@@ -560,6 +562,54 @@ namespace platf::audio {
   /**
    * @brief WASAPI microphone capture stream and endpoint notification state.
    */
+  class game_mic_t final: public mic_t {
+    helios::tv::game_audio stream;  ///< Only the verified emulator tree.
+    unsigned channels;  ///< Opus layout.
+    DWORD current = 0;  ///< Last selection, including the silent library.
+    ULONGLONG retry = 0;  ///< Backoff for unsupported devices.
+    bool running = false;  ///< True once Windows has started application loopback.
+
+  public:
+    /** @brief Capture the negotiated channel count without changing desktop volume. */
+    explicit game_mic_t(unsigned count):
+        channels(count) {
+    }
+
+    /** @brief Keep sending silence during library navigation or any activation failure. */
+    capture_e sample(std::vector<float> &out) override {
+      const auto target = helios::tv::child_pid.load();
+      if (target != current) {
+        stream.close();
+        current = target;
+        running = false;
+        retry = 0;
+      }
+      if (current && !running && GetTickCount64() >= retry) {
+        auto hr = stream.open(current, channels);
+        running = SUCCEEDED(hr);
+        if (!running) {
+          BOOST_LOG(warning) << "Game audio unavailable, sending silence: " << util::hex(hr).to_string_view();
+          retry = GetTickCount64() + 5000;
+        } else {
+          BOOST_LOG(info) << "Capturing emulator audio only";
+        }
+      }
+      if (running && SUCCEEDED(stream.read(out))) {
+        if (current != helios::tv::child_pid.load()) std::fill(out.begin(), out.end(), 0.f);
+        return capture_e::ok;
+      }
+      if (running) {
+        running = false;
+        stream.close();
+        retry = GetTickCount64() + 1000;
+      }
+      std::fill(out.begin(), out.end(), 0.f);
+      std::this_thread::sleep_for(std::chrono::microseconds(out.size() * 1000000ULL / (channels * 48000)));
+      return capture_e::ok;
+    }
+  };
+
+  /** @brief Original endpoint capture for an explicitly selected desktop session. */
   class mic_wasapi_t: public mic_t {
   public:
     /**
@@ -985,6 +1035,9 @@ namespace platf::audio {
      * @return Microphone capture object for the requested audio layout.
      */
     std::unique_ptr<mic_t> microphone(const std::uint8_t *mapping, int channels, std::uint32_t sample_rate, std::uint32_t frame_size, bool continuous_audio, [[maybe_unused]] bool host_audio_enabled) override {
+      if (!helios::tv::launcher().empty()) {
+        return std::make_unique<game_mic_t>(channels);
+      }
       auto mic = std::make_unique<mic_wasapi_t>();
 
       // Prefer the sink that was assigned to this capture session since it accounts

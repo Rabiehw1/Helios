@@ -1,13 +1,13 @@
 # Arcadia Helios for Windows
 
-Helios streams your primary Windows display and system audio to Moonlight. Arcadia opens on that display even when Windows labels it Display 2. Other windows on the primary display can also appear on the TV. It runs in the notification area while your Windows session is open. The first installation starts offline. It never opens ports on your router.
+Helios streams your primary Windows display to Moonlight. In Arcadia mode it sends game audio only. Desktop mode includes system audio. Arcadia opens on that display even when Windows labels it Display 2. Other windows on the primary display can also appear on the TV. It runs in the notification area while your Windows session is open. The first installation starts offline. It never opens ports on your router.
 
 ## Start the host
 
 1. Extract the entire ZIP and open **helios.exe** as a regular Windows user. Keep the host executable, assets and dashboard together.
 2. Choose **This PC only** for a local test, or select your trusted home Wi-Fi or Ethernet address. Avoid VPN and public networks.
 3. Choose a bitrate limit. Start with 25 Mbps for 1080p60. Set the actual resolution and frame rate in Moonlight.
-4. Choose **Arcadia** to open or focus the installed Arcadia library. **Desktop** leaves the current window in place. Both share the whole display and system audio. Close sensitive windows first.
+4. Choose **Arcadia** to open or focus the installed Arcadia library. **Desktop** leaves the current window in place. Both share the whole display. Close sensitive windows first. Arcadia mode needs the matching launcher and Windows application loopback support. The library stays silent. A failed audio connection keeps the stream silent and retries. Desktop mode shares all Windows sound.
 5. Select **Start host** and wait for **Ready**. Minimize to the tray. Double-click the gold sun to return. In portable mode, closing the dashboard stops the host. In service mode, choose **Stop host** to stop streaming. Closing the dashboard leaves a service stream running.
 
 ## Windows service

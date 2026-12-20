@@ -29,6 +29,8 @@ extern "C" {
 
 // local includes
 #include "../helios/menu_chord.h"
+#include "../helios/controller_slots.h"
+#include <cstdlib>
 #include "config.h"
 #include "globals.h"
 #include "input.h"
@@ -77,24 +79,6 @@ namespace input {
     DOWN,  ///< Button is down
     UP  ///< Button is up
   };
-
-  /**
-   * @brief Allocate an available input slot identifier.
-   *
-   * @param gamepad_mask Gamepad mask.
-   * @return Allocated ID object, or null when unavailable.
-   */
-  template<std::size_t N>
-  int alloc_id(std::bitset<N> &gamepad_mask) {
-    for (int x = 0; x < gamepad_mask.size(); ++x) {
-      if (!gamepad_mask[x]) {
-        gamepad_mask[x] = true;
-        return x;
-      }
-    }
-
-    return -1;
-  }
 
   /**
    * @brief Release ID resources.
@@ -1309,7 +1293,7 @@ namespace input {
       return gamepad.id;
     }
 
-    const auto id = alloc_id(gamepadMask);
+    const auto id = helios::reserve_slot(gamepadMask, std::getenv("HELIOS_TV_LAUNCHER") ? client_index : 0);
     if (id < 0) {
       return -1;
     }
@@ -1632,8 +1616,13 @@ namespace input {
         return;
       }
     } else if (!(packet->activeGamepadMask & (1 << packet->controllerNumber)) && gamepad.id >= 0) {
-      // If this is the final event for a gamepad being removed, free the gamepad and return.
+      // Leave the ViGEm target in its assigned port for the lifetime of a TV session.
+      // Unplugging it lets Windows reassign XInput P1 to a later arrival.
       gamepad.clear_buttons();
+      if (std::getenv("HELIOS_TV_LAUNCHER")) {
+        platf::gamepad_update(platf_input, gamepad.id, {});
+        return;
+      }
       ::input::free_gamepad(platf_input, gamepad.id);
       gamepad.id = -1;
       return;

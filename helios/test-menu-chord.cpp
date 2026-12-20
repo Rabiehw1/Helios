@@ -3,6 +3,7 @@
  * @brief Deterministic controller reports, without creating a virtual gamepad.
  */
 #include "menu_chord.h"
+#include "controller_slots.h"
 
 #include <cstdio>
 
@@ -17,6 +18,14 @@ int main() {
   const auto t = pad::clock::time_point {};
   pad one, two;
 #define CHECK(condition) do { if (!(condition)) { std::fprintf(stderr, "Failed at %d: %s\n", __LINE__, #condition); return 1; } } while (false)
+
+  std::bitset<3> used;
+  CHECK(helios::reserve_slot(used, 1) == 1);
+  CHECK(helios::reserve_slot(used, 0) == 0);
+  CHECK(helios::reserve_slot(used, 1) == 2);
+  CHECK(helios::reserve_slot(used, 0) == -1);
+  used.reset(0);
+  CHECK(helios::reserve_slot(used, 0) == 0 && used[1]);
 
   CHECK(one.update(start, t) == start);
   CHECK(one.update(back, t + 1ms) == back);

@@ -124,13 +124,22 @@ internal static class Host {
     }
 
     /// <summary>Start a child host with private redirected control pipes. No service or shell launch.</summary>
-    internal static Process Create(string home) {
+    internal static Process Create(string home, bool desktop=false) {
         bool service=ServiceLink.Installed(home);
         var psi = new ProcessStartInfo(Path.Combine(Root,Brand.Binary+(service?".exe":"-host.exe")),service?"--attach":"") {
             UseShellExecute=false, CreateNoWindow=true, WorkingDirectory=Root, RedirectStandardInput=true,
             RedirectStandardError=true, RedirectStandardOutput=true, StandardOutputEncoding=Encoding.UTF8
         };
         psi.EnvironmentVariables["HELIOS_HOME"]=home;
+        // The protected broker only reads its own installer marker. The player helper
+        // checks the selected executable and digest before each launch.
+        psi.EnvironmentVariables.Remove("HELIOS_TV_LAUNCHER");
+        if(!service && !desktop){
+            string marker=Path.Combine(Root,PreviewFile);
+            string path=File.Exists(marker)?File.ReadLines(marker).First():Launcher;
+            if(String.IsNullOrWhiteSpace(path) || !Path.IsPathRooted(path))throw new InvalidDataException();
+            psi.EnvironmentVariables["HELIOS_TV_LAUNCHER"]=path;
+        }
         return new Process{StartInfo=psi,EnableRaisingEvents=true};
     }
 

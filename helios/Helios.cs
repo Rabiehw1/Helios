@@ -69,7 +69,7 @@ sealed class Dashboard : Form {
         app=Picker(344,188,208);
         app.Items.AddRange(new[]{Brand.Publisher,"Desktop"});
         app.SelectedIndex=0;
-        LabelAt(this,"Shares the entire display and system audio.\nRemote keyboard and mouse are off.",570,183,297,51,9.5f,Muted,false);
+        LabelAt(this,"Shares the entire display. Desktop includes all audio. Game sessions use game audio only.",570,183,297,51,9.5f,Muted,false);
         Rule(this,344,249,516);
         LabelAt(this,"Pair a device",342,267,360,36,16,TextColor,true);
         request=LabelAt(this,"Choose this PC in Moonlight to request a PIN.",344,306,518,27,10,Muted,false);
@@ -147,13 +147,13 @@ sealed class Dashboard : Form {
     internal void StartHost() {
         if(child!=null)return;
         string address=Address;
-        if(address!=Host.Loopback && MessageBox.Show(this,"Paired devices on "+address+" can see the whole screen, hear system audio and use a controller. Only start on a trusted home network.",Brand.Product,
+        if(address!=Host.Loopback && MessageBox.Show(this,"Paired devices on "+address+" can see the whole screen, hear "+(app.SelectedIndex==1?"system":"game")+" audio and use a controller. Only start on a trusted home network.",Brand.Product,
             MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK) return;
         note.Text="";
         CheckDriver();
         try {
             if(!useService)Host.Configure(dataHome,address,new[]{15000,25000,50000}[quality.SelectedIndex],app.SelectedIndex==1);
-            var p=Host.Create(dataHome);
+            var p=Host.Create(dataHome,app.SelectedIndex==1);
             p.OutputDataReceived+=(s,e)=>{
                 if(e.Data==null || !e.Data.StartsWith("@helios ",StringComparison.Ordinal))return;
                 BeginInvoke((Action)(()=>{if(child==p && !stopping) ReadReply(e.Data.Substring(8));}));

@@ -32,6 +32,7 @@
 
 // local includes
 #include "../helios/control.h"
+#include "../helios/tv_game.h"
 #include "display_device.h"
 #include "entry_handler.h"
 #include "globals.h"
@@ -491,6 +492,7 @@ int main(int argc, char *argv[]) {
 
   std::jthread httpThread {nvhttp::start};
   std::jthread configThread {helios::control_loop};
+  std::jthread tvThread {helios::tv::observe};
   std::jthread rtspThread {rtsp_stream::start};
 
 #ifdef _WIN32

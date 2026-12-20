@@ -42,3 +42,22 @@ On the affected PC, Arcadia was foreground and fullscreen on the Windows primary
 The DXGI selection test used both attached monitors in both orders. Both passes selected the primary, which Windows numbered DISPLAY2. The initial local picture comparison was inconclusive because the preview was covered. Subsequent runs included an existing window and a cold start. A temporary Moonlight client on the second display opened Arcadia at 720p, disconnected without quitting, and connected again at 1080p. Both runs returned to the prior window bounds after disconnecting. On the cold run 3444 of 3600 aligned color samples matched within a 28-level per-channel tolerance at 720p and 3453 of 3600 matched at 1080p. These comparisons check library presentation and scaling, not video fidelity or controller latency. No images were saved. Only the temporary pairing was removed.
 
 For regression testing use a PC with a non-first primary monitor. Keep the Moonlight client on the secondary display if testing locally. Confirm that the client shows Arcadia's controls on a cold launch, reconnect and window reuse. Confirm a running game is not relaunched on resume and check actual TV input separately. The primary display is shared, so unrelated windows in front of Arcadia can still be visible to clients.
+
+## Windows TV checks for 0.1.6
+
+Build with the existing UCRT64 workflow. Keep the new host and matching launcher together. Run from the repository root in the UCRT64 shell.
+
+```sh
+g++ -std=c++20 -O2 -Wall -Wextra -Werror -static helios/test-menu-chord.cpp -o cmake-build-win/test-menu-chord.exe
+cmake-build-win/test-menu-chord.exe
+g++ -std=c++20 -DNOMINMAX -O2 -static helios/test-tv-game.cpp -o cmake-build-win/test-tv-game.exe -lole32 -luuid -lwinmm
+cmake-build-win/test-tv-game.exe
+```
+
+The default observer test uses a hidden Windows window and a real direct child. It plays no audio. When a sound endpoint is available, run `cmake-build-win/test-tv-game.exe --audio 2` and repeat with 6 and 8. Two quiet tones play at the current volume. The first channel must contain the selected 700 Hz tone at more than 20 times the unrelated 1300 Hz tone. Use the matching Arcadia checkout's `tools/test-tv-handoff.ps1` to verify the Windows sender and observer together.
+
+Arcadia mode uses [Windows application loopback](https://learn.microsoft.com/en-us/samples/microsoft/windows-classic-samples/applicationloopbackaudio-sample/) for the verified game process and its children. It requires Windows build 20348 or later. An activation failure emits silence and logs an error for diagnosis. The explicit Desktop option retains the original endpoint mix. Test idle silence, first game, second game, restart, disconnect, reconnect and an unrelated notification. Verify the service account can see the selected launcher's minimized window.
+
+Test 50 and 60000/1001 content with a client negotiated at 60 and again at 30. Check the host capture rate log, the actual TV cadence, any repeats and the reset to the negotiated rate on return. The host only adjusts capture pacing. It never requests a system display change. Test player 2 arriving first, controller removal during gameplay, releasing held inputs and reconnecting in reverse order. A live player assignment depends on the Windows device order and the emulator's mapping.
+
+The separate [Phase 4 prototype](../shared/frames/README.md) remains outside the shipped capture path.

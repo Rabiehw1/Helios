@@ -39,6 +39,7 @@ typedef enum _D3DKMT_GPU_PREFERENCE_QUERY_STATE : DWORD {
 
 #include "display.h"
 #include "helios/display.h"
+#include "helios/tv_game.h"
 #include "misc.h"
 #include "src/config.h"
 #include "src/display_device.h"
@@ -235,7 +236,13 @@ namespace platf::dxgi {
       return {(uint32_t) client_frame_rate, 1};
     };
 
-    DXGI_RATIONAL client_frame_rate_adjusted = adjust_client_frame_rate();
+    const auto negotiated = adjust_client_frame_rate();
+    const auto ceiling = client_frame_rate_strict.Numerator ?
+                           (uint64_t(client_frame_rate_strict.Numerator) * 100 + client_frame_rate_strict.Denominator / 2) /
+                             client_frame_rate_strict.Denominator :
+                           client_frame_rate * 100;
+    DXGI_RATIONAL client_frame_rate_adjusted = negotiated;
+    unsigned active_hint = 0;
     std::optional<std::chrono::steady_clock::time_point> frame_pacing_group_start;
     uint32_t frame_pacing_group_frames = 0;
 
@@ -251,6 +258,16 @@ namespace platf::dxgi {
     sleep_overshoot_logger.reset();
 
     while (true) {
+      const unsigned hint = helios::tv::cadence(helios::tv::rate.load(), ceiling);
+      if (active_hint != hint) {
+        active_hint = hint;
+        client_frame_rate_adjusted = hint == 5000 ? DXGI_RATIONAL {50, 1} :
+                                     hint == 5994 ? DXGI_RATIONAL {60000, 1001} : negotiated;
+        frame_pacing_group_start.reset();
+        frame_pacing_group_frames = 0;
+        BOOST_LOG(info) << "TV capture rate " << client_frame_rate_adjusted.Numerator << '/'
+                        << client_frame_rate_adjusted.Denominator;
+      }
       // This will return false if the HDR state changes or for any number of other
       // display or GPU changes. We should reinit to examine the updated state of
       // the display subsystem. It is recommended to call this once per frame.

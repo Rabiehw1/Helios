@@ -77,6 +77,12 @@ static class Verify {
         var configure=host.GetMethod("Configure",BindingFlags.NonPublic|BindingFlags.Static);
         try {
             CheckLibrarySelection(host,home);
+            var make=host.GetMethod("Create",BindingFlags.NonPublic|BindingFlags.Static);
+            using(var games=(Process)make.Invoke(null,new object[]{home,false}))
+            using(var desktop=(Process)make.Invoke(null,new object[]{home,true})){
+                Check(!String.IsNullOrWhiteSpace(games.StartInfo.EnvironmentVariables["HELIOS_TV_LAUNCHER"]) &&
+                    desktop.StartInfo.EnvironmentVariables["HELIOS_TV_LAUNCHER"]==null,"Only game mode selects the library for process audio");
+            }
             foreach(string ip in new[]{"0.0.0.0","::","8.8.8.8","127.0.0.1\nupnp = enabled"}) {
                 bool refused=false;
                 try {configure.Invoke(null,new object[]{home,ip,25000,true});}

@@ -136,7 +136,7 @@ internal static class Broker {
         var r=core==null?new Reply{ok=true,clients=new Device[0],pending=new Device[0]}:Exchange(new{action="status"});
         return new{ok=r.ok,r.streaming,r.pending,r.clients,active=core!=null,
             address=settings==null?"":settings.address,bitrate=settings==null?0:settings.bitrate,
-            desktop=settings!=null && settings.desktop,tiles=settings==null?"none":settings.tiles,
+            gameAudio=settings!=null && !settings.desktop,desktop=settings!=null && settings.desktop,tiles=settings==null?"none":settings.tiles,
             version=Brand.Version,error=error};
     }
 
@@ -145,7 +145,7 @@ internal static class Broker {
         if(c==null || c.action!="start")throw new InvalidDataException();
         var next=new Command{action="start",address=c.address,bitrate=c.bitrate,desktop=c.desktop,tiles=c.tiles??"none",games=c.games};
         Host.ConfigureSession(folder,next.address,next.bitrate,next.desktop,next.tiles,next.games);
-        core=Host.Create(folder);
+        core=Host.Create(folder,next.desktop);
         try {
             core.Start();
             core.BeginErrorReadLine();

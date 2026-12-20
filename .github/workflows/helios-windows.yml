@@ -41,6 +41,8 @@ jobs:
           cmake --build cmake-build-win --target sunshine --parallel 4
           g++ -std=c++20 -O2 -Wall -Wextra -Werror -static helios/test-menu-chord.cpp -o cmake-build-win/test-menu-chord.exe
           ./cmake-build-win/test-menu-chord.exe
+          g++ -std=c++20 -DNOMINMAX -O2 -static helios/test-tv-game.cpp -o cmake-build-win/test-tv-game.exe -lole32 -luuid -lwinmm
+          ./cmake-build-win/test-tv-game.exe
       - name: Package and check Helios
         shell: pwsh
         run: ./helios/package.ps1 -Test
