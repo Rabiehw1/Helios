@@ -832,8 +832,8 @@ namespace config {
     PRIVATE_KEY_FILE,
     CERTIFICATE_FILE,
 
-    platf::get_host_name(),  // sunshine_name,
-    "sunshine_state.json"s,  // file_state
+    HELIOS_PRODUCT,  // sunshine_name,
+    "helios-state.json"s,  // file_state
     {},  // external_ip
   };
 
@@ -880,14 +880,14 @@ namespace config {
     {},  // Username
     {},  // Password
     {},  // Password Salt
-    platf::appdata().string() + "/sunshine.conf",  // config file
+    platf::appdata().string() + "/helios.conf",  // config file
     {},  // cmd args
     47989,  // Base port number
     "ipv4",  // Address family
-    {},  // Bind address
-    platf::appdata().string() + "/sunshine.log",  // log file
+    "127.0.0.1"s,  // Local until the user selects a LAN interface
+    platf::appdata().string() + "/helios.log",  // log file
     false,  // notify_pre_releases
-    true,  // system_tray
+    false,  // Native Helios controls own the tray
     {},  // prep commands
     {},  // csrf_allowed_origins
   };

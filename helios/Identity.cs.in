@@ -1,0 +1,10 @@
+using System.Reflection;
+[assembly: AssemblyTitle("@HELIOS_PRODUCT@")]
+[assembly: AssemblyCompany("@SUNSHINE_PUBLISHER_NAME@")]
+[assembly: AssemblyProduct("@HELIOS_PRODUCT@")]
+[assembly: AssemblyVersion("@HELIOS_VERSION@.0")]
+[assembly: AssemblyFileVersion("@HELIOS_VERSION@.0")]
+internal static class Brand {
+    public const string Product = "@HELIOS_PRODUCT@", Name = "@HELIOS_NAME@", Binary = "@HELIOS_BINARY@";
+    public const string Publisher = "@SUNSHINE_PUBLISHER_NAME@", Version = "@HELIOS_VERSION@", Service = "@HELIOS_SERVICE@";
+}

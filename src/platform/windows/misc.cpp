@@ -145,6 +145,11 @@ namespace platf {
   decltype(WlanSetInterface) *fn_WlanSetInterface = nullptr;  ///< Fn wlan set interface.
 
   std::filesystem::path appdata() {
+    WCHAR data[32768];
+    const auto n = GetEnvironmentVariableW(L"HELIOS_HOME", data, 32768);
+    if (n && n < 32768 && std::filesystem::path(data).is_absolute()) {
+      return std::filesystem::path(data);
+    }
     WCHAR sunshine_path[MAX_PATH];
     GetModuleFileNameW(nullptr, sunshine_path, _countof(sunshine_path));
     return std::filesystem::path {sunshine_path}.remove_filename() / L"config"sv;

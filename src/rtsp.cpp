@@ -544,7 +544,9 @@ namespace rtsp_stream {
      */
     void handle_accept(const boost::system::error_code &ec) {
       if (ec) {
-        BOOST_LOG(error) << "Couldn't accept incoming connections: "sv << ec.message();
+        if (ec != asio::error::operation_aborted) {
+          BOOST_LOG(error) << "Couldn't accept incoming connections: "sv << ec.message();
+        }
 
         // Stop server
         clear();

@@ -31,7 +31,7 @@
 #endif
 
 // local includes
-#include "confighttp.h"
+#include "../helios/control.h"
 #include "display_device.h"
 #include "entry_handler.h"
 #include "globals.h"
@@ -254,6 +254,17 @@ int main(int argc, char *argv[]) {
     return 0;
   }
 
+  // A host launched from Explorer without its controller must never expose the desktop.
+  if (config::sunshine.cmd.name.empty() &&
+      (GetFileType(GetStdHandle(STD_INPUT_HANDLE)) != FILE_TYPE_PIPE ||
+       GetFileType(GetStdHandle(STD_OUTPUT_HANDLE)) != FILE_TYPE_PIPE ||
+       !helios::private_address(config::sunshine.bind_address))) {
+    return 2;
+  }
+  config::stream.lan_encryption_mode = config::ENCRYPTION_MODE_MANDATORY;
+  config::stream.wan_encryption_mode = config::ENCRYPTION_MODE_MANDATORY;
+  config::sunshine.flags[config::flag::UPNP] = false;
+
   auto log_deinit_guard = logging::init(config::sunshine.min_log_level, config::sunshine.log_file);
   if (!log_deinit_guard) {
     BOOST_LOG(error) << "Logging failed to initialize"sv;
@@ -326,7 +337,7 @@ int main(int argc, char *argv[]) {
     session_monitor_join_thread_promise.set_value_at_thread_exit();
 
     WNDCLASSA wnd_class {};
-    wnd_class.lpszClassName = "SunshineSessionMonitorClass";
+    wnd_class.lpszClassName = "HeliosSessionMonitorClass";
     wnd_class.lpfnWndProc = SessionMonitorWindowProc;
     if (!RegisterClassA(&wnd_class)) {
       session_monitor_hwnd_promise.set_value(nullptr);
@@ -337,7 +348,7 @@ int main(int argc, char *argv[]) {
     auto wnd = CreateWindowExA(
       0,
       wnd_class.lpszClassName,
-      "Sunshine Session Monitor Window",
+      "Helios Session Monitor Window",
       0,
       CW_USEDEFAULT,
       CW_USEDEFAULT,
@@ -395,7 +406,7 @@ int main(int argc, char *argv[]) {
     BOOST_LOG(info) << "Interrupt handler called"sv;
 
     auto task = []() {
-      BOOST_LOG(fatal) << "10 seconds passed, yet Sunshine's still running: Forcing shutdown"sv;
+      BOOST_LOG(fatal) << "Host still running after 10 seconds. Forcing shutdown"sv;
       logging::log_flush();
       lifetime::debug_trap();
     };
@@ -466,22 +477,14 @@ int main(int argc, char *argv[]) {
     BOOST_LOG(fatal) << "HTTP interface failed to initialize"sv;
 
 #ifdef _WIN32
-    BOOST_LOG(fatal) << "To relaunch Sunshine successfully, use the shortcut in the Start Menu. Do not run Sunshine.exe manually."sv;
+    BOOST_LOG(fatal) << "Reopen Helios from the tray and verify the data directory is writable."sv;
     std::this_thread::sleep_for(10s);
 #endif
 
     return -1;
   }
 
-  std::unique_ptr<platf::deinit_t> mDNS;
-  auto sync_mDNS = std::async(std::launch::async, [&mDNS]() {
-    mDNS = platf::publish::start();
-  });
-
-  std::unique_ptr<platf::deinit_t> upnp_unmap;
-  auto sync_upnp = std::async(std::launch::async, [&upnp_unmap]() {
-    upnp_unmap = upnp::start();
-  });
+  // Add the selected address in Moonlight. Avoid multicast announcements on unrelated interfaces.
 
   // FIXME: Temporary workaround: Simple-Web_server needs to be updated or replaced
   if (shutdown_event->peek()) {
@@ -489,14 +492,14 @@ int main(int argc, char *argv[]) {
   }
 
   std::jthread httpThread {nvhttp::start};
-  std::jthread configThread {confighttp::start};
+  std::jthread configThread {helios::control_loop};
   std::jthread rtspThread {rtsp_stream::start};
 
 #ifdef _WIN32
   // If we're using the default port and GameStream is enabled, warn the user
   if (config::sunshine.port == 47989 && is_gamestream_enabled()) {
-    BOOST_LOG(fatal) << "GameStream is still enabled in GeForce Experience! This *will* cause streaming problems with Sunshine!"sv;
-    BOOST_LOG(fatal) << "Disable GameStream on the SHIELD tab in GeForce Experience or change the Port setting on the Advanced tab in the Sunshine Web UI."sv;
+    BOOST_LOG(fatal) << "GameStream is still enabled in GeForce Experience! This *will* cause streaming problems with Helios!"sv;
+    BOOST_LOG(fatal) << "Disable GameStream on the SHIELD tab in GeForce Experience."sv;
   }
 #endif
 

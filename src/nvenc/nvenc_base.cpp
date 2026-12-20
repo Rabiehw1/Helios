@@ -498,6 +498,7 @@ namespace NVENC_NAMESPACE {
         BOOST_LOG(error) << "NvEnc: NvEncRegisterAsyncEvent() failed: " << last_nvenc_error_string;
         return false;
       }
+      async_event_registered = true;
     }
 
     NV_ENC_CREATE_BITSTREAM_BUFFER create_bitstream_buffer = {.version = NV_ENC_CREATE_BITSTREAM_BUFFER_VER};
@@ -684,7 +685,8 @@ namespace NVENC_NAMESPACE {
       }
       output_bitstream = nullptr;
     }
-    if (encoder && async_event_handle) {
+    if (encoder && async_event_registered) {
+      async_event_registered = false;
       NV_ENC_EVENT_PARAMS event_params = {.version = NV_ENC_EVENT_PARAMS_VER};
       event_params.completionEvent = async_event_handle;
       if (nvenc_failed(nvenc->nvEncUnregisterAsyncEvent(encoder, &event_params))) {

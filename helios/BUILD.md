@@ -1,0 +1,38 @@
+# Helios development
+
+Helios uses the upstream Sunshine GameStream, capture, input, audio and encoder code. The native host and Windows dashboard run as the signed-in user. Keep their sources and licensing separate from the Arcadia launcher.
+
+## Windows build
+
+The Windows workflow lists the exact MSYS2 UCRT64 packages and the submodules to initialize. Use a short checkout path or enable Git long paths in this checkout. From the project root, build with the UCRT64 shell.
+
+```sh
+cmake -S . -B cmake-build-win -G Ninja -DBUILD_DOCS=OFF -DBUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE="-O2 -DNDEBUG" -DCMAKE_C_FLAGS_RELEASE="-O2 -DNDEBUG" -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+cmake --build cmake-build-win --target sunshine --parallel 4
+```
+
+In PowerShell 7, run `./helios/package.ps1 -Test`. This compiles the dashboard with the .NET Framework 4.8 compiler, checks the optional driver's SHA-256 and Authenticode signer, tests the packaged resources and settings, and writes an allowlisted ZIP, checksum and host manifest into cmake-build-win. It never runs the driver installer. Run `./helios/icons.ps1` before rebuilding if the approved artwork changes. The Windows icon is embedded in both executables. Change names and version in branding.cmake and rebuild both components together.
+
+For an interactive test in an idle desktop session with Arcadia installed, set `HELIOS_TEST_WINDOWS=1` before running the checks. To include pairing and the real library launch, set `HELIOS_TEST_MOONLIGHT` to an isolated copy of stock Moonlight.exe with portable.dat and a clean client profile. This test needs the standard host ports free. Do not use a personal Moonlight profile. The test creates a fresh isolated host profile, checks the loopback listeners and disconnect behavior, and deletes test pairing material from the host. Discard the isolated test client profile afterward.
+
+The Windows workflow builds artifacts on manual runs and publishes on pushes to the default main branch. Upstream workflows are retained outside the active workflow directory. No website, online updater, stock Steam or Desktop preset, or privileged upstream launcher is packaged.
+
+## Local control protocol
+
+A controller writes the restricted host config and one application to a per-user folder. Set HELIOS_HOME to that absolute folder. Start helios-host.exe in its own installation directory with redirected standard handles and no shell. Only the initiating process should hold the write end of the input pipe. Read diagnostic logs from stderr independently. A closed input pipe shuts down the host. No administration web server is started.
+
+Send newline-delimited JSON objects under 4096 bytes, one request at a time. Read lines starting with `@helios ` on stdout. The response is a JSON object with an `ok` flag. Do not log PINs or put them on the host command line.
+
+| Action | Fields | Result |
+| --- | --- | --- |
+| status | none | Pending device IDs, names and addresses, paired client UUIDs and stream activity |
+| pair | id, pin | Match only the specified pending request and submit its four-digit PIN |
+| deny | id | Cancel that request |
+| forget | id | Revoke that client UUID and end the active stream |
+| stop | none | Begin shutdown and exit without sending a reply |
+
+Host.Configure sets the bitrate limit and registers a single fixed launch target before startup. Apply changes by stopping and restarting the host. The library launches detached without elevation so that a client disconnect cannot terminate the library or a running emulator. No remote device can supply executable paths. Moonlight still captures the full display in either mode.
+
+## Physical acceptance
+
+Verify Moonlight on Google TV with a paired controller on an isolated home LAN. Confirm the dashboard device address, controller navigation in the library, Reality launch, audio, return to library, disconnect, reconnect, revocation and host restart. Keep protected Windows screens out of the test. A successful local loopback stream does not establish TV latency, physical controls or speaker output.

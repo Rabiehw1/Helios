@@ -169,7 +169,7 @@ namespace logging {
     sink = boost::make_shared<text_sink>();
 
 #ifndef SUNSHINE_TESTS
-    boost::shared_ptr<std::ostream> stream {&std::cout, boost::null_deleter()};
+    boost::shared_ptr<std::ostream> stream {&std::cerr, boost::null_deleter()};  // stdout is reserved for the Helios control pipe.
     sink->locked_backend()->add_stream(stream);
 #endif
 

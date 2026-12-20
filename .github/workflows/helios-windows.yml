@@ -1,0 +1,71 @@
+name: Helios for Windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Get pinned Windows sources
+        shell: pwsh
+        run: |
+          git config core.longpaths true
+          git submodule update --init --depth 1 third-party/build-deps third-party/Simple-Web-Server third-party/ViGEmClient third-party/glad third-party/libdisplaydevice third-party/libvirtualhid third-party/lizardbyte-common third-party/moonlight-common-c third-party/nvapi third-party/tray
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git -C third-party/moonlight-common-c submodule update --init --recursive --depth 1 nanors
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git -C third-party/libvirtualhid submodule update --init --depth 1 third-party/lizardbyte-common
+      - uses: msys2/setup-msys2@66cd2cce69caa17b53920067426061ca1de3a884
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git make mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-cppwinrt mingw-w64-ucrt-x86_64-curl-winssl
+            mingw-w64-ucrt-x86_64-miniupnpc mingw-w64-ucrt-x86_64-nlohmann-json
+            mingw-w64-ucrt-x86_64-openssl mingw-w64-ucrt-x86_64-opus
+            mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-MinHook
+            mingw-w64-ucrt-x86_64-libvpl mingw-w64-ucrt-x86_64-pkgconf
+      - name: Build native host
+        shell: msys2 {0}
+        run: |
+          set -e
+          git config --global core.longpaths true
+          cmake -S . -B cmake-build-win -G Ninja -DBUILD_TESTS=OFF -DBUILD_DOCS=OFF -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE="-O2 -DNDEBUG" -DCMAKE_C_FLAGS_RELEASE="-O2 -DNDEBUG" -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build cmake-build-win --target sunshine --parallel 4
+      - name: Package and check Helios
+        shell: pwsh
+        run: ./helios/package.ps1 -Test
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: windows-x64
+          if-no-files-found: error
+          path: |
+            cmake-build-win/*.zip
+            cmake-build-win/*.zip.sha256
+            cmake-build-win/helios-manifest.json
+  release:
+    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    needs: build
+    runs-on: windows-2022
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: windows-x64
+      - name: Release tested archive and manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $meta = Get-Content -Raw helios-manifest.json | ConvertFrom-Json
+          if ((Get-FileHash $meta.archive).Hash -ne $meta.sha256) {throw 'Archive checksum mismatch'}
+          $tag = "v$($meta.version)-$env:GITHUB_RUN_NUMBER"
+          gh release create $tag $meta.archive "$($meta.archive).sha256" helios-manifest.json --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "$($meta.name) $tag" --generate-notes

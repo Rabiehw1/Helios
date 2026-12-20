@@ -5,7 +5,8 @@ cmake_minimum_required(VERSION 3.24)
 # `third-party/libvirtualhid` requires 3.24
 # todo - set this conditionally
 
-project(Sunshine VERSION 0.0.0
+include(helios/branding.cmake)
+project(${HELIOS_NAME} VERSION ${HELIOS_VERSION}
         DESCRIPTION "Self-hosted game stream host for Moonlight"
         HOMEPAGE_URL "https://app.lizardbyte.dev/Sunshine")
 
@@ -22,14 +23,11 @@ endif()
 
 set(PROJECT_LICENSE "GPL-3.0-only")
 
-set(PROJECT_FQDN "dev.lizardbyte.app.Sunshine")
+set(PROJECT_FQDN "${HELIOS_SERVICE}.Host")
 
 set(PROJECT_BRIEF_DESCRIPTION "GameStream host for Moonlight")  # must be <= 35 characters
 
-set(PROJECT_LONG_DESCRIPTION "Offering low latency, cloud gaming server capabilities with support for AMD, Intel, \
-and Nvidia GPUs for hardware encoding. Software encoding is also available. You can connect to Sunshine from any \
-Moonlight client on a variety of devices. A web UI is provided to allow configuration, and client pairing, from \
-your favorite web browser. Pair from the local server or any mobile device.")
+set(PROJECT_LONG_DESCRIPTION "Stream a Windows desktop or game library to Moonlight. Pair locally with the native Windows dashboard.")
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     message(STATUS "Setting build type to 'Release' as none was specified.")
@@ -51,11 +49,16 @@ CPMUsePackageLock(package-lock.cmake)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # set version info for this build
+if(NOT DEFINED ENV{BRANCH})
+    set(ENV{BRANCH} "local")
+endif()
+set(ENV{BUILD_VERSION} "${HELIOS_VERSION}")
 include(${CMAKE_MODULE_PATH}/prep/build_version.cmake)
 
 # cmake build flags
 include(${CMAKE_MODULE_PATH}/prep/options.cmake)
-include(${CMAKE_MODULE_PATH}/prep/static_qt.cmake)
+set(SUNSHINE_ENABLE_TRAY OFF) # Helios uses a native Windows tray and local pairing.
+set(SUNSHINE_USE_STATIC_QT OFF)
 
 # initial prep
 include(${CMAKE_MODULE_PATH}/prep/init.cmake)
@@ -89,4 +92,4 @@ include(${CMAKE_MODULE_PATH}/compile_definitions/common.cmake)
 include(${CMAKE_MODULE_PATH}/targets/common.cmake)
 
 # packaging
-include(${CMAKE_MODULE_PATH}/packaging/common.cmake)
+include(helios/windows.cmake)

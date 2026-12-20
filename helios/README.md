@@ -1,0 +1,29 @@
+# Arcadia Helios for Windows
+
+Helios streams your Windows display and system audio to Moonlight. It runs in the notification area while your Windows session is open. It starts offline and never opens ports on your router.
+
+## Start the host
+
+1. Extract the entire ZIP and open **helios.exe** as a regular Windows user. Keep the host executable, assets and dashboard together.
+2. Choose **This PC only** for a local test, or select your trusted home Wi-Fi or Ethernet address. Avoid VPN and public networks.
+3. Choose a bitrate limit. Start with 25 Mbps for 1080p60. Set the actual resolution and frame rate in Moonlight.
+4. Choose **Arcadia** to open or focus the installed Arcadia library. **Desktop** leaves the current window in place. Both share the whole display and system audio. Close sensitive windows first.
+5. Select **Start host** and wait for **Ready**. Minimize to the tray. Double-click the gold sun to return. Closing the dashboard stops streaming.
+
+## Pair a TV
+
+Use Moonlight's Add PC option and enter the IPv4 address shown by Helios. Automatic discovery is off. Enter the four-digit PIN from the TV into Helios. Check the requesting device and address before selecting **Pair**. Choose **Forget** to remove a device and end the active stream.
+
+Helios does not change firewall rules. A TV needs a route to the selected PC on the private home network. Limit access to the intended device and keep public access off. The default **This PC only** cannot accept TV connections.
+
+## Controller
+
+Keyboard, mouse and touch forwarding are off. If the dashboard says the virtual gamepad is unavailable, **Driver folder** opens the bundled signed ViGEmBus 1.22.0 installer location. Installing this optional Windows driver requires administrator approval. Restart Helios afterward. Only the installer needs elevated permissions.
+
+## Data and scope
+
+Host settings, logs, the host certificate, private key and paired devices are kept per Windows user under `%LOCALAPPDATA%\Arcadia Helios`. Never share this folder. Pairing and bitrate persist. Each new dashboard session defaults to local-only and Arcadia. This build requires a signed-in Windows desktop. It does not run as a system service or stream the secure desktop. Arcadia needs to be installed at `%ProgramFiles(x86)%\Arcadia\arcadia.exe`.
+
+## Credits
+
+This Windows host is derived from Sunshine v2026.914.233613 at commit `63d35f702ee9e362e43263742981836ec0710384`. See LICENSE and NOTICE. The separate ViGEmBus installer is distributed unchanged with its own license. Source and build notes are in the Helios repository.
