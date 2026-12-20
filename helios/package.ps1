@@ -22,11 +22,14 @@ try {
     New-Item -ItemType Directory -Path "$dist/assets" -Force|Out-Null
     $identity | Set-Content "$Build\Identity.cs" -Encoding utf8
     $csc="$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-    $src=@("$Build\Identity.cs",'helios\Host.cs','helios\Helios.cs')
+    $src=@("$Build\Identity.cs",'helios\Host.cs','helios\ServiceLink.cs','helios\Helios.cs')
     $opts=@('/nologo','/optimize+','/platform:x64','/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.ServiceProcess.dll',
         '/r:System.Web.Extensions.dll',"/win32icon:$art\$exe.ico","/resource:$art\arcadia-$exe.png,Helios.png")
     & $csc @opts /target:winexe "/out:$dist\$exe.exe" @src
     if($LASTEXITCODE){throw 'Dashboard build failed'}
+    & $csc @opts /target:winexe "/out:$dist\$exe-broker.exe" "$Build\Identity.cs" helios\Host.cs helios\ServiceLink.cs helios\Broker.cs
+    if($LASTEXITCODE){throw 'Broker build failed'}
+    Copy-Item "$Build/$exe-service.exe",helios/install-service.ps1,helios/test-service.ps1 $dist -Force
     Copy-Item $core,LICENSE,NOTICE,"$art\$exe.ico" $dist -Force
     Copy-Item src_assets/windows/assets/shaders "$dist/assets" -Recurse -Force
     Copy-Item "$art\arcadia-$exe.png" "$dist/assets/$exe.png" -Force
@@ -53,7 +56,7 @@ try {
     Copy-Item helios/README.md $dist -Force
     $artifact="$Build\$exe-$version-windows-x64.zip"
     # Construct the archive exclusively from known runtime files, even in a reused build tree.
-    $include = @("$exe.exe","$exe-host.exe","$exe.ico",'README.md','LICENSE','NOTICE',"controller/$driverName",
+    $include = @("$exe.exe","$exe-service.exe","$exe-broker.exe","install-service.ps1","test-service.ps1","$exe-host.exe","$exe.ico",'README.md','LICENSE','NOTICE',"controller/$driverName",
                  'assets/apps.json','assets/box.png',"assets/$exe.png")
     $shaderRoot=(Resolve-Path 'src_assets/windows/assets').Path
     $include+=@(Get-ChildItem "$shaderRoot/shaders" -File -Recurse -Filter '*.hlsl' | ForEach-Object {

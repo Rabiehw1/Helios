@@ -1,3 +1,4 @@
+add_dependencies(sunshine sunshinesvc)
 set_target_properties(sunshine PROPERTIES OUTPUT_NAME "${HELIOS_BINARY}-host")
 # Some MinGW installations expose libcurl.pc but omit static dependencies.
 if(NOT CURL_STATIC_LIBRARIES)

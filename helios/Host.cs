@@ -11,7 +11,13 @@ using System.Text;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
+public sealed class GameTile {
+    public string id {get;set;}
+    public string name {get;set;}
+    public string cover {get;set;}
+}
 public sealed class Device {
+    public bool connected {get;set;}
     public string id {get;set;}
     public string uuid {get;set;}
     public string name {get;set;}
@@ -24,6 +30,11 @@ public sealed class Device {
 public sealed class Reply {
     public bool ok {get;set;}
     public bool streaming {get;set;}
+    public bool active {get;set;}
+    public string error {get;set;}
+    public int bitrate {get;set;}
+    public string address {get;set;}
+    public bool desktop {get;set;}
     public Device[] pending {get;set;}
     public Device[] clients {get;set;}
 }
@@ -64,6 +75,11 @@ internal static class Host {
 
     /// <summary>Publish a single known app, with optional desktop access expressly selected by the player.</summary>
     internal static void Configure(string home, string address, int bitrate, bool desktop) {
+        ConfigureSession(home,address,bitrate,desktop,"none",null);
+    }
+    /// <summary>Restrict registrations to the fixed helper and small opaque library IDs.</summary>
+    internal static void ConfigureSession(string home,string address,int bitrate,bool desktop,string mode,GameTile[] games) {
+        if(mode!="none" && mode!="favourites" && mode!="recent")throw new InvalidDataException();
         if (!Interfaces().Any(p => p.Key == address) || (bitrate != 15000 && bitrate != 25000 && bitrate != 50000))
             throw new ArgumentException("Select an available connection and quality.");
         if (!desktop && !File.Exists(Launcher)) throw new FileNotFoundException(Brand.Publisher+" was not found in Program Files (x86).");
@@ -76,6 +92,23 @@ internal static class Host {
             tile["detached"] = new[]{ "\""+Path.Combine(Root, Brand.Binary+".exe")+"\" --session" };
             tile["working-dir"] = Root.TrimEnd('\\');
         }
+        var tiles = new List<Dictionary<string,object>>{tile};
+        if(games!=null && games.Length>6)throw new InvalidDataException();
+        if(!desktop && games!=null && mode!="none")foreach(var game in games){
+            if(game==null || !ValidId(game.id) || string.IsNullOrWhiteSpace(game.name) || game.name.Length>90 ||
+                game.name.Any(c=>c<' ' || c=='$'))throw new InvalidDataException();
+            var entry=new Dictionary<string,object>(tile);
+            entry["name"]=game.name;
+            entry["detached"]=new[]{ "\""+Path.Combine(Root,Brand.Binary+".exe")+"\" --session "+game.id };
+            if(!string.IsNullOrEmpty(game.cover)){
+                byte[] bytes=Convert.FromBase64String(game.cover);
+                if(bytes.Length>56000 || !bytes.Take(8).SequenceEqual(new byte[]{137,80,78,71,13,10,26,10}))throw new InvalidDataException();
+                var path=Path.Combine(home,"tile-"+(tiles.Count-1)+".png");
+                File.WriteAllBytes(path,bytes);
+                entry["image-path"]=path;
+            }
+            tiles.Add(entry);
+        }
         string settings = "sunshine_name = "+Brand.Product+"\naddress_family = ipv4\nbind_address = "+address+
             "\nport = 47989\nupnp = disabled\nlan_encryption_mode = 2\nwan_encryption_mode = 2\nsystem_tray = disabled"+
             "\nkeyboard = disabled\nmouse = disabled\nnative_pen_touch = disabled\ncontroller = enabled\ngamepad_driver = vigembus"+
@@ -83,13 +116,14 @@ internal static class Host {
             "\nnvenc_opengl_vulkan_on_dxgi = disabled\nnvenc_latency_over_power = disabled\nmax_bitrate = "+bitrate+
             "\nfile_apps = apps.json\nfile_state = "+Brand.Binary+"-state.json\npkey = private.pem\ncert = host.pem\nlog_path = "+Brand.Binary+".log\n";
         var utf8 = new UTF8Encoding(false);
-        File.WriteAllText(Path.Combine(home,"apps.json"),Json.Serialize(new {env=new Dictionary<string,string>(),apps=new[]{tile}}),utf8);
+        File.WriteAllText(Path.Combine(home,"apps.json"),Json.Serialize(new {env=new Dictionary<string,string>(),apps=tiles}),utf8);
         File.WriteAllText(Path.Combine(home,Brand.Binary+".conf"),settings,utf8);
     }
 
     /// <summary>Start a child host with private redirected control pipes. No service or shell launch.</summary>
     internal static Process Create(string home) {
-        var psi = new ProcessStartInfo(Path.Combine(Root,Brand.Binary+"-host.exe")) {
+        bool service=ServiceLink.Installed(home);
+        var psi = new ProcessStartInfo(Path.Combine(Root,Brand.Binary+(service?".exe":"-host.exe")),service?"--attach":"") {
             UseShellExecute=false, CreateNoWindow=true, WorkingDirectory=Root, RedirectStandardInput=true,
             RedirectStandardError=true, RedirectStandardOutput=true, StandardOutputEncoding=Encoding.UTF8
         };
@@ -114,10 +148,23 @@ internal static class Host {
     }
 
     /// <summary>Keep Moonlight connected when the launcher is minimized or restarts during a game.</summary>
-    internal static int StartSession() {
+    internal static bool ValidId(string id) {
+        return id!=null && id.Length==64 && id.All(c=>(c>='a' && c<='f') || (c>='0' && c<='9'));
+    }
+    /// <summary>Only a user process may hand a TV request to the installed library.</summary>
+    internal static int StartSession(string game) {
+        if(System.Security.Principal.WindowsIdentity.GetCurrent().IsSystem || (game!="" && !ValidId(game)))return 2;
+        int width,height;
+        int.TryParse(Environment.GetEnvironmentVariable("SUNSHINE_CLIENT_WIDTH"),out width);
+        int.TryParse(Environment.GetEnvironmentVariable("SUNSHINE_CLIENT_HEIGHT"),out height);
+        Directory.CreateDirectory(Home);
+        string handoff=Path.Combine(Home,"tv-request.json");
+        string tmp=handoff+"."+Guid.NewGuid().ToString("N");
+        File.WriteAllText(tmp,Json.Serialize(new{width=width,height=height,game=game}),new UTF8Encoding(false));
+        if(File.Exists(handoff))File.Replace(tmp,handoff,null);else File.Move(tmp,handoff);
         var library=FindLibrary();
         if (library==null) {
-            Process.Start(new ProcessStartInfo(Launcher){WorkingDirectory=Path.GetDirectoryName(Launcher),UseShellExecute=false}).Dispose();
+            Process.Start(new ProcessStartInfo(Launcher,"--helios"){WorkingDirectory=Path.GetDirectoryName(Launcher),UseShellExecute=false}).Dispose();
         } else {
             IntPtr window=library.MainWindowHandle;
             if (IsIconic(window)) ShowWindowAsync(window,9);

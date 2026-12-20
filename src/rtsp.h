@@ -69,6 +69,9 @@ namespace rtsp_stream {
    * @brief Terminates all running streaming sessions.
    */
   void terminate_sessions();
+
+  /// @brief Check for a live session owned by a specific paired client.
+  bool connected(std::string_view cert);
   /**
    * @brief Terminate active sessions associated with a client certificate.
    *

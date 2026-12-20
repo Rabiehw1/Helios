@@ -38,7 +38,12 @@ namespace helios {
       for (const auto &item : nvhttp::get_pending_pairings()) {
         pending.push_back({{"id", item.id}, {"name", item.name}, {"address", item.address}});
       }
-      return {{"ok", true}, {"pending", pending}, {"clients", nvhttp::get_all_clients()}, {"streaming", rtsp_stream::session_count() > 0}};
+      const bool streaming = rtsp_stream::session_count() > 0;
+      auto clients = nvhttp::get_all_clients();
+      for (auto &client : clients) {
+        client["connected"] = streaming && rtsp_stream::connected(nvhttp::get_cert_by_uuid(client.at("uuid").get<std::string>()));
+      }
+      return {{"ok", true}, {"pending", pending}, {"clients", clients}, {"streaming", streaming}};
     }
     const auto id = request.at("id").get<std::string>();
     if (action == "pair") {
@@ -54,10 +59,10 @@ namespace helios {
     } else if (action == "deny") {
       return {{"ok", nvhttp::cancel_pairing(id)}};
     } else if (action == "forget" && !id.empty()) {
-      const bool removed = nvhttp::unpair_client(id);
+      const auto cert = nvhttp::get_cert_by_uuid(id);
+      const bool removed = !cert.empty() && nvhttp::unpair_client(id);
       if (removed) {
-        // The pilot supports one active stream. Revocation ends it immediately.
-        rtsp_stream::terminate_sessions();
+        rtsp_stream::terminate_sessions_by_cert(cert);
       }
       return {{"ok", removed}};
     }

@@ -642,6 +642,15 @@ namespace rtsp_stream {
       return (int) _session_slots->size();
     }
 
+    /// @brief Inspect the active slots without exporting any certificate over IPC.
+    bool connected(std::string_view cert) {
+      auto lg = _session_slots.lock();
+      for (auto &slot : *_session_slots) {
+        if (stream::session::client_cert(*slot) == cert) return true;
+      }
+      return false;
+    }
+
     safe::event_t<std::shared_ptr<launch_session_t>> launch_event;  ///< Launch event.
 
     /**
@@ -757,6 +766,10 @@ namespace rtsp_stream {
     server.clear(false);
 
     return server.session_count();
+  }
+
+  bool connected(std::string_view cert) {
+    return !cert.empty() && server.connected(cert);
   }
 
   void terminate_sessions() {

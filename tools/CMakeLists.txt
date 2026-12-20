@@ -41,9 +41,15 @@ target_link_libraries(audio-info
 )
 target_compile_options(audio-info PRIVATE ${SUNSHINE_COMPILE_OPTIONS})
 
-add_executable(sunshinesvc EXCLUDE_FROM_ALL sunshinesvc.cpp)
+add_executable(sunshinesvc sunshinesvc.cpp $<TARGET_OBJECTS:sunshine_rc_object>)
+set_target_properties(sunshinesvc PROPERTIES OUTPUT_NAME "${HELIOS_BINARY}-service"
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+target_compile_definitions(sunshinesvc PRIVATE HELIOS_SERVICE="${HELIOS_SERVICE}"
+        HELIOS_BROKER="${HELIOS_BINARY}-broker.exe")
+if(MINGW)
+    target_link_options(sunshinesvc PRIVATE -static)
+endif()
 target_link_libraries(sunshinesvc
         ${CMAKE_THREAD_LIBS_INIT}
-        wtsapi32
-        ${PLATFORM_LIBRARIES})
+        wtsapi32 advapi32)
 target_compile_options(sunshinesvc PRIVATE ${SUNSHINE_COMPILE_OPTIONS})

@@ -21,6 +21,8 @@ sealed class Dashboard : Form {
     readonly NotifyIcon tray;
     readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer{Interval=600};
     readonly string dataHome;
+    readonly bool useService;
+    bool attaching;
     Process child;
     bool stopping, closing, waiting, statusPending;
     object queuedAction;
@@ -30,6 +32,8 @@ sealed class Dashboard : Form {
     /// <summary>Compose the host controls and notification icon. Opening the panel never starts capture.</summary>
     internal Dashboard(string home) {
         dataHome=home;
+        useService=ServiceLink.Installed(home);
+        if(useService)Shown+=(s,e)=>{attaching=true;StartHost();};
         AutoScaleMode=AutoScaleMode.Dpi;
         AutoScaleDimensions=new SizeF(96,96);
         ClientSize=new Size(892,560);
@@ -99,7 +103,7 @@ sealed class Dashboard : Form {
         tray.DoubleClick+=(s,e)=>Restore();
         var menu=new ContextMenuStrip();
         menu.Items.Add("Open "+Brand.Name,null,(s,e)=>Restore());
-        menu.Items.Add("Quit and stop host",null,(s,e)=>Close());
+        menu.Items.Add(useService?"Close dashboard":"Quit and stop host",null,(s,e)=>Close());
         tray.ContextMenuStrip=menu;
         Resize+=(s,e)=>{if(WindowState==FormWindowState.Minimized) Hide();};
         FormClosing+=(s,e)=>{if(child!=null){closing=true;e.Cancel=true;StopHost();}};
@@ -148,7 +152,7 @@ sealed class Dashboard : Form {
         note.Text="";
         CheckDriver();
         try {
-            Host.Configure(dataHome,address,new[]{15000,25000,50000}[quality.SelectedIndex],app.SelectedIndex==1);
+            if(!useService)Host.Configure(dataHome,address,new[]{15000,25000,50000}[quality.SelectedIndex],app.SelectedIndex==1);
             var p=Host.Create(dataHome);
             p.OutputDataReceived+=(s,e)=>{
                 if(e.Data==null || !e.Data.StartsWith("@helios ",StringComparison.Ordinal))return;
@@ -172,7 +176,9 @@ sealed class Dashboard : Form {
             power.Text="Stop host";
             network.Enabled=quality.Enabled=app.Enabled=false;
             timer.Start();
-            Send(new{action="status"});
+            if(useService && !attaching)
+                Send(new{action="start",address=address,bitrate=new[]{15000,25000,50000}[quality.SelectedIndex],desktop=app.SelectedIndex==1});
+            else Send(new{action="status"});
         } catch(Exception ex) {
             if(child!=null){
                 try{if(!child.HasExited) child.Kill();}catch(InvalidOperationException){}
@@ -208,6 +214,17 @@ sealed class Dashboard : Form {
         Reply r;
         try{r=Host.Json.Deserialize<Reply>(raw);}catch(ArgumentException){StopHost();return;}
         if(r==null || (r.pending!=null && r.clients==null)){ StopHost(); return; }
+        if(useService && (attaching || r.pending!=null || !string.IsNullOrEmpty(r.error))){
+            attaching=false;
+            if(!r.active){
+                if(!string.IsNullOrEmpty(r.error))note.Text=r.error;
+                Detach();return;
+            }
+            for(int i=0;i<network.Items.Count;i++)
+                if(((KeyValuePair<string,string>)network.Items[i]).Key==r.address)network.SelectedIndex=i;
+            quality.SelectedIndex=r.bitrate==50000?2:r.bitrate==15000?0:1;
+            app.SelectedIndex=r.desktop?1:0;
+        }
         if(r.pending==null){
             note.Text=r.ok ? "Request processed." : "Request failed or expired. Try again in Moonlight.";
             Send(new{action="status"});
@@ -264,12 +281,21 @@ sealed class Dashboard : Form {
         state.Text="Stopping";
         hint.Text="Closing the stream and host.";
         UpdateButtons();
+        if(useService && !closing && !attaching) {
+            try { child.StandardInput.WriteLine(Host.Json.Serialize(new{action="stop"}));child.StandardInput.Flush(); }
+            catch(IOException){}
+        }
+        Detach();
+    }
+    /// <summary>Closing a dashboard link must never stop a service-owned stream.</summary>
+    void Detach() {
+        stopping=true;
         try{child.StandardInput.Close();}catch(IOException){}
     }
     /// <summary>Reset all device state when the associated child goes away.</summary>
     void ResetPanel() {
         timer.Stop();
-        stopping=waiting=statusPending=false;
+        attaching=stopping=waiting=statusPending=false;
         queuedAction=null;
         requestId=null;
         pin.Clear();
@@ -280,7 +306,7 @@ sealed class Dashboard : Form {
         power.Enabled=network.Enabled=quality.Enabled=app.Enabled=true;
         state.Text="Offline";
         tray.Text=Brand.Product+" · Offline";
-        hint.Text="Start the host to accept a connection.";
+        hint.Text=useService?"Windows service   /   Streaming off":"Start the host to accept a connection.";
         power.Text="Start host";
         CheckDriver();
         UpdateButtons();
@@ -321,7 +347,8 @@ sealed class Dashboard : Form {
 
     /// <summary>Run the interactive player app or the fixed, non-elevated session action.</summary>
     [STAThread] static int Main(string[] args) {
-        if(args.Length==1 && args[0]=="--session")return Host.StartSession();
+        if((args.Length==1 || args.Length==2) && args[0]=="--session")return Host.StartSession(args.Length==2 ? args[1] : "");
+        if(args.Length==1 && args[0]=="--attach")return ServiceLink.Pump();
         if(args.Length!=0)return 2;
         bool first;
         using(var mutex=new Mutex(true,@"Local\"+Brand.Service+"-panel",out first)){

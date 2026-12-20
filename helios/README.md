@@ -8,7 +8,11 @@ Helios streams your Windows display and system audio to Moonlight. It runs in th
 2. Choose **This PC only** for a local test, or select your trusted home Wi-Fi or Ethernet address. Avoid VPN and public networks.
 3. Choose a bitrate limit. Start with 25 Mbps for 1080p60. Set the actual resolution and frame rate in Moonlight.
 4. Choose **Arcadia** to open or focus the installed Arcadia library. **Desktop** leaves the current window in place. Both share the whole display and system audio. Close sensitive windows first.
-5. Select **Start host** and wait for **Ready**. Minimize to the tray. Double-click the gold sun to return. Closing the dashboard stops streaming.
+5. Select **Start host** and wait for **Ready**. Minimize to the tray. Double-click the gold sun to return. In portable mode, closing the dashboard stops the host. In service mode, choose **Stop host** to stop streaming. Closing the dashboard leaves a service stream running.
+
+## Windows service
+
+Run the included install-service.ps1 as administrator from a verified extracted release. The automatic ArcadiaHelios service starts idle. Selecting Start host opts in to background hosting on your chosen IP, including after login. Stop host clears that choice. Use one dashboard at a time and close any older portable hosts first. To unregister without removing pairing data, run install-service.ps1 with -Remove as administrator.
 
 ## Pair a TV
 
@@ -22,7 +26,7 @@ Keyboard, mouse and touch forwarding are off. If the dashboard says the virtual 
 
 ## Data and scope
 
-Host settings, logs, the host certificate, private key and paired devices are kept per Windows user under `%LOCALAPPDATA%\Arcadia Helios`. Never share this folder. Pairing and bitrate persist. Each new dashboard session defaults to local-only and Arcadia. This build requires a signed-in Windows desktop. It does not run as a system service or stream the secure desktop. Arcadia needs to be installed at `%ProgramFiles(x86)%\Arcadia\arcadia.exe`.
+Host settings, logs, the host certificate, private key and paired devices are kept per Windows user under `%LOCALAPPDATA%\Arcadia Helios`. Never share this folder. Pairing and bitrate persist. Each new dashboard session defaults to local-only and Arcadia. The optional Windows service keeps its own settings in a protected, account-specific folder under Program Files. It copies your identity and pairings at first installation. It serves only the installing account on the local console, preserves the session when locked and stops the worker at sign-out. Windows lock and UAC display behavior requires an on-device check. Arcadia needs to be installed at `%ProgramFiles(x86)%\Arcadia\arcadia.exe`.
 
 ## Credits
 

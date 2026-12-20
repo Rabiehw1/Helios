@@ -13,6 +13,8 @@ The local x64 build ran as the signed-in user. Testing used stock portable Moonl
 | Exit | Stop host cleared pairing controls. Both pattern test host processes exited with code 0. Arcadia remained open. |
 | Packaging | SHA-256 and all 44 ZIP members matched the staged package. The ViGEmBus installer passed Windows Authenticode verification. The installer was never launched. |
 
-## Still open
+## Windows service 0.1.1
 
-A physical Google TV, home LAN, TV speakers, virtual gamepad input, full Reality gameplay, service mode, cold launcher startup and remote release workflow remain unverified. The moving pattern test used a dummy audio output on the receiver to avoid feedback. Neither TV latency nor a sustained delivered frame rate can be inferred from the color-change count.
+The owner verified Google TV and physical controller playback on the original preview. On Windows the service registered with automatic startup and ran a separate console broker. It started offline, rejected the wildcard address and opened only the selected loopback sockets. Closing the control client left the stream host running. A temporary Moonlight client paired beside the original client. Both survived a host restart. The temporary device listed Arcadia, connected, was identified as the sole active client and was revoked without removing the original. Hosting was stopped afterward. The service remains available.
+
+Secure-desktop transitions and a full Windows reboot were not exercised. TV acceptance was reported by the owner before installing the service. The CI release still requires a repository and its release signing secret.

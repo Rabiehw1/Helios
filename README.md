@@ -12,7 +12,7 @@ A Windows x64 game streaming host for Arcadia and Moonlight, based on Sunshine. 
 
 Hosting is off until started. The default connection stays on this computer. To connect a TV, choose your private network address and add that IP in Moonlight. The Windows dashboard can pair, decline and forget devices. It shares the current display and system audio. The controller driver is optional and requires separate installation.
 
-The first build runs as the signed-in user. Google TV acceptance and Windows service integration are outstanding. Arcadia installation and update controls belong to the next phase.
+The optional Windows service is installed separately. Google TV and physical controller acceptance passed on the portable build. The service passed its local Moonlight verification on Windows.
 
 ## Upstream
 

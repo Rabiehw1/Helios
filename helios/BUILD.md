@@ -1,6 +1,6 @@
 # Helios development
 
-Helios uses the upstream Sunshine GameStream, capture, input, audio and encoder code. The native host and Windows dashboard run as the signed-in user. Keep their sources and licensing separate from the Arcadia launcher.
+Helios uses the upstream Sunshine GameStream, capture, input, audio and encoder code. The portable host and dashboard run as the signed-in user. The optional Windows supervisor places the protected capture broker on the active console using the Sunshine service model. All app launches use the signed-in player token. Keep their sources and licensing separate from the Arcadia launcher.
 
 ## Windows build
 
@@ -15,7 +15,11 @@ In PowerShell 7, run `./helios/package.ps1 -Test`. This compiles the dashboard w
 
 For an interactive test in an idle desktop session with Arcadia installed, set `HELIOS_TEST_WINDOWS=1` before running the checks. To include pairing and the real library launch, set `HELIOS_TEST_MOONLIGHT` to an isolated copy of stock Moonlight.exe with portable.dat and a clean client profile. This test needs the standard host ports free. Do not use a personal Moonlight profile. The test creates a fresh isolated host profile, checks the loopback listeners and disconnect behavior, and deletes test pairing material from the host. Discard the isolated test client profile afterward.
 
-The Windows workflow builds artifacts on manual runs and publishes on pushes to the default main branch. Upstream workflows are retained outside the active workflow directory. No website, online updater, stock Steam or Desktop preset, or privileged upstream launcher is packaged.
+The Windows workflow builds artifacts on manual runs and publishes on pushes to the default main branch. Upstream workflows are retained outside the active workflow directory. Before publishing, configure ARCADIA_SIGNING_KEY in the release environment. The workflow emits manifest.json and its signature using Arcadia's release format. No secrets belong in the repository.
+
+## Service controls
+
+Install from a verified complete package using an administrator token. The service launches its fixed broker on the active console and ties it to a Windows job. A session-specific named pipe ArcadiaHelios-<session ID> accepts one UTF-8 JSON request per connection, terminated by a newline, at most 512 KiB. Its ACL restricts control to the console owner and SYSTEM, excluding network logons. The response is one JSON line. Start accepts a private IPv4 address, 15000, 25000 or 50000 kbps, a desktop flag and up to six fixed game tile IDs with small PNGs. No command paths are accepted. Stop disables future hosting. The capture host and the library run under distinct identities. Run test-service.ps1 on an idle installation to check service lifecycle.
 
 ## Local control protocol
 
