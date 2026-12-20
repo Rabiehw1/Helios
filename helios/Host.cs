@@ -185,7 +185,7 @@ internal static class Host {
         return id!=null && id.Length==64 && id.All(c=>(c>='a' && c<='f') || (c>='0' && c<='9'));
     }
     /// <summary>Only a user process may hand a TV request to the installed library.</summary>
-    internal static int StartSession(string game) {
+    internal static int StartSession(string game, bool resume=false) {
         if(System.Security.Principal.WindowsIdentity.GetCurrent().IsSystem || (game!="" && !ValidId(game)))return 2;
         string launcher;
         try { launcher=ResolveLauncher(Root); }
@@ -207,7 +207,8 @@ internal static class Host {
                 Process.Start(new ProcessStartInfo(launcher,"--helios"){
                     WorkingDirectory=Path.GetDirectoryName(launcher),UseShellExecute=false
                 }).Dispose();
-            } else {
+            } else if(!resume) {
+                // Arcadia handles a reconnect itself. Do not raise a minimized library over an active game.
                 IntPtr window=library.MainWindowHandle;
                 if (IsIconic(window)) ShowWindowAsync(window,9);
                 SetForegroundWindow(window);

@@ -284,6 +284,42 @@ namespace proc {
     return 0;
   }
 
+#ifdef _WIN32
+  bool proc_t::resume_library(int width, int height) {
+    // An intentional Desktop session has no library helper. Never replay arbitrary detached actions.
+    if (_app.detached.size() != 1 || !_app.cmd.empty() || _app.elevated) {
+      return true;
+    }
+    std::wstring module(32768, L'\0');
+    const auto length = GetModuleFileNameW(nullptr, module.data(), static_cast<DWORD>(module.size()));
+    if (!length || length >= module.size()) {
+      return false;
+    }
+    module.resize(length);
+    const auto root = std::filesystem::path(module).parent_path();
+    const auto helper = "\""s + utf_utils::to_utf8((root / L"helios.exe").native()) + "\"";
+    const auto session = helper + " --session";
+    const auto &registered = _app.detached.front();
+    if (registered != session && !registered.starts_with(session + " ")) {
+      return true;
+    }
+
+    // Launch only the fixed sibling helper, as the signed-in player. Never repeat the original game ID.
+    auto env = _env;
+    env["SUNSHINE_CLIENT_WIDTH"] = std::to_string(width);
+    env["SUNSHINE_CLIENT_HEIGHT"] = std::to_string(height);
+    boost::filesystem::path dir(utf_utils::to_utf8(root.native()));
+    std::error_code ec;
+    auto child = platf::run_command(false, true, helper + " --resume", dir, env, _pipe.get(), ec, nullptr);
+    if (ec) {
+      BOOST_LOG(error) << "Arcadia resume failed: "sv << ec.message();
+      return false;
+    }
+    child.detach();
+    return true;
+  }
+#endif
+
   int proc_t::running() {
 #ifndef _WIN32
     // On POSIX OSes, we must periodically wait for our children to avoid

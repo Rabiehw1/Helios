@@ -348,6 +348,7 @@ sealed class Dashboard : Form {
     /// <summary>Run the interactive player app or the fixed, non-elevated session action.</summary>
     [STAThread] static int Main(string[] args) {
         if((args.Length==1 || args.Length==2) && args[0]=="--session")return Host.StartSession(args.Length==2 ? args[1] : "");
+        if(args.Length==1 && args[0]=="--resume")return Host.StartSession("",true);
         if(args.Length==1 && args[0]=="--attach")return ServiceLink.Pump();
         if(args.Length!=0)return 2;
         bool first;

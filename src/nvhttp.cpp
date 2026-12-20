@@ -1522,6 +1522,16 @@ namespace nvhttp {
       return;
     }
 
+#ifdef _WIN32
+    // A disconnected Arcadia window returns to local mode. A resume skips proc.execute().
+    if (no_active_sessions && !proc::proc.resume_library(launch_session->width, launch_session->height)) {
+      tree.put("root.resume", 0);
+      tree.put("root.<xmlattr>.status_code", 503);
+      tree.put("root.<xmlattr>.status_message", "Could not resume Arcadia");
+      return;
+    }
+#endif
+
     tree.put("root.<xmlattr>.status_code", 200);
     tree.put(
       "root.sessionUrl0",

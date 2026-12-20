@@ -119,6 +119,16 @@ namespace proc {
      */
     int running();
 
+#ifdef _WIN32
+    /**
+     * @brief Restore the library presentation after a Moonlight reconnect without replaying a game tile.
+     * @param width Width negotiated by the returning client.
+     * @param height Height negotiated by the returning client.
+     * @return False if the verified Arcadia session helper could not be started.
+     */
+    bool resume_library(int width, int height);
+#endif
+
     ~proc_t();
 
     /**

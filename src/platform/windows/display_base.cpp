@@ -38,6 +38,7 @@ typedef enum _D3DKMT_GPU_PREFERENCE_QUERY_STATE : DWORD {
 } D3DKMT_GPU_PREFERENCE_QUERY_STATE;  ///< Alias for D3 DKMT GPU PREFERENCE QUERY STATE.
 
 #include "display.h"
+#include "helios/display.h"
 #include "misc.h"
 #include "src/config.h"
 #include "src/display_device.h"
@@ -504,14 +505,14 @@ namespace platf::dxgi {
         for (int y = 0; adapter_tmp->EnumOutputs(y, &output_p) != DXGI_ERROR_NOT_FOUND; ++y) {
           dxgi::output_t output_tmp {output_p};
 
-          DXGI_OUTPUT_DESC desc;
-          output_tmp->GetDesc(&desc);
-
-          if (!output_name.empty() && desc.DeviceName != output_name) {
+          DXGI_OUTPUT_DESC desc {};
+          if (FAILED(output_tmp->GetDesc(&desc)) ||
+              !helios::matches_output(desc, config::video.output_name.empty(), output_name)) {
             continue;
           }
 
-          if (desc.AttachedToDesktop && test_dxgi_duplication(adapter_tmp, output_tmp, false)) {
+          if (test_dxgi_duplication(adapter_tmp, output_tmp, false)) {
+            BOOST_LOG(info) << "Helios capture output: "sv << utf_utils::to_utf8(desc.DeviceName);
             output = std::move(output_tmp);
 
             offset_x = desc.DesktopCoordinates.left;
@@ -1093,8 +1094,10 @@ namespace platf {
       for (int y = 0; adapter->EnumOutputs(y, &output_p) != DXGI_ERROR_NOT_FOUND; ++y) {
         dxgi::output_t output {output_p};
 
-        DXGI_OUTPUT_DESC desc;
-        output->GetDesc(&desc);
+        DXGI_OUTPUT_DESC desc {};
+        if (FAILED(output->GetDesc(&desc))) {
+          continue;
+        }
 
         auto device_name = utf_utils::to_utf8(desc.DeviceName);
 
@@ -1108,7 +1111,8 @@ namespace platf {
           << std::endl;
 
         // Don't include the display in the list if we can't actually capture it
-        if (desc.AttachedToDesktop && dxgi::test_dxgi_duplication(adapter, output, true)) {
+        if (helios::matches_output(desc, config::video.output_name.empty()) &&
+            dxgi::test_dxgi_duplication(adapter, output, true)) {
           display_names.emplace_back(std::move(device_name));
         }
       }

@@ -1,6 +1,6 @@
 # Arcadia Helios for Windows
 
-Helios streams your Windows display and system audio to Moonlight. It runs in the notification area while your Windows session is open. The first installation starts offline. It never opens ports on your router.
+Helios streams your primary Windows display and system audio to Moonlight. Arcadia opens on that display even when Windows labels it Display 2. Other windows on the primary display can also appear on the TV. It runs in the notification area while your Windows session is open. The first installation starts offline. It never opens ports on your router.
 
 ## Start the host
 

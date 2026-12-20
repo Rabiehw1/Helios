@@ -21,6 +21,12 @@ The Windows workflow builds artifacts on manual runs and publishes on pushes to 
 
 Install from a verified complete package using an administrator token. The service launches its fixed broker on the active console and ties it to a Windows job. A session-specific named pipe ArcadiaHelios-<session ID> accepts one UTF-8 JSON request per connection, terminated by a newline, at most 512 KiB. Its ACL restricts control to the console owner and SYSTEM, excluding network logons. The response is one JSON line. Start accepts a private IPv4 address, 15000, 25000 or 50000 kbps, a desktop flag and up to six fixed game tile IDs with small PNGs. No command paths are accepted. Stop disables future hosting. The capture host and the library run under distinct identities. Run test-service.ps1 on an idle installation to check service lifecycle.
 
+## Capture and reconnect
+
+For automatic Windows capture the DXGI output list and the capture device both check the Windows primary monitor flag. Do this again after mode changes. Arcadia uses the primary display for TV sessions. Device enumeration order and monitor numbers can disagree with Windows' primary display. Do not substitute another desktop while the target display is unavailable. Explicit output choices still use the selected device name.
+
+Run `g++ -std=c++20 -O2 -static helios/test-display.cpp -ldxgi -ldxguid -luser32 -o cmake-build-win/test-display.exe && ./cmake-build-win/test-display.exe` in UCRT64 on an interactive Windows desktop. The test checks both enumeration orders, manual selection, stale names and detached outputs. With two screens, compare the Moonlight client picture with Arcadia on the primary screen at both the desktop and TV resolutions. Disconnect without quitting, wait for the library window to restore, and reconnect. Verify the library returns to fullscreen. A running game should keep control and never receive a duplicate launch.
+
 ## Selecting an Arcadia build
 
 The Windows installer accepts an optional `-PreviewLauncher` pointing to an isolated local Arcadia preview. It stores the absolute path and file digest beside the protected helper for this installation only. The host always registers the same fixed Helios helper for Moonlight. Only the signed-in player's helper resolves and launches the selected executable. The service and Moonlight never accept a launch path over the network or control pipe.
