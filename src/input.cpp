@@ -28,6 +28,7 @@ extern "C" {
 #include <boost/endian/buffers.hpp>
 
 // local includes
+#include "../helios/menu_chord.h"
 #include "config.h"
 #include "globals.h"
 #include "input.h"
@@ -222,6 +223,26 @@ namespace input {
 
     int id;  ///< Global gamepad slot assigned to this client controller.
 
+    helios::menu_chord<platf::BACK | platf::START, platf::HOME> chord;  ///< TV menu gesture for this slot.
+    thread_pool_util::ThreadPool::task_id_t chord_timer {};  ///< Pending hold or Guide release.
+
+    /**
+     * @brief Discard queued presses before resetting, unbinding or recycling this slot.
+     */
+    void clear_buttons() {
+      if (chord_timer) {
+        task_pool.cancel(chord_timer);
+        chord_timer = nullptr;
+      }
+      if (back_timeout_id) {
+        task_pool.cancel(back_timeout_id);
+        back_timeout_id = nullptr;
+      }
+      chord = {};
+      gamepad_state = {};
+      back_button_state = button_state_e::NONE;
+    }
+
     // When emulating the HOME button, we may need to artificially release the back button.
     // Afterwards, the gamepad state on sunshine won't match the state on Moonlight.
     // To prevent Sunshine from sending erroneous input data to the active application,
@@ -370,16 +391,11 @@ namespace input {
    */
   void destroy_gamepads(const std::shared_ptr<input_t> &input) {
     for (auto &gamepad : input->gamepads) {
-      if (gamepad.back_timeout_id) {
-        task_pool.cancel(gamepad.back_timeout_id);
-        gamepad.back_timeout_id = nullptr;
-      }
+      gamepad.clear_buttons();
       if (gamepad.id >= 0) {
         ::input::free_gamepad(platf_input, gamepad.id);
         gamepad.id = -1;
       }
-      gamepad.gamepad_state = {};
-      gamepad.back_button_state = button_state_e::NONE;
     }
   }
 
@@ -412,6 +428,7 @@ namespace input {
       }
 
       if (platf::rebind_gamepad(platf_input, {gamepad.id, static_cast<std::uint8_t>(client_index)}, input->feedback_queue) != 0) {
+        gamepad.clear_buttons();
         free_id(gamepadMask, gamepad.id);
         gamepad.id = -1;
       }
@@ -1552,6 +1569,44 @@ namespace input {
   }
 
   /**
+   * @brief Report one pad and schedule its next shortcut edge without sleeping the input worker.
+   * @param input Current session. Timers must not keep it or a virtual device alive.
+   * @param slot Valid client-relative slot on the serialized input queue.
+   * @param state Latest axes, triggers and raw button bits.
+   */
+  static void tv_gamepad(const std::shared_ptr<input_t> &input, int slot, platf::gamepad_state_t state) {
+    auto &pad = input->gamepads[slot];
+    const auto before = pad.chord.deadline();
+    const auto now = std::chrono::steady_clock::now();
+    state.buttonFlags = pad.chord.update(state.buttonFlags, now);
+    pad.gamepad_state = state;
+    platf::gamepad_update(platf_input, pad.id, state);
+
+    const auto next = pad.chord.deadline();
+    if (pad.chord_timer && next == before) {
+      return;
+    }
+    if (pad.chord_timer) {
+      task_pool.cancel(pad.chord_timer);
+      pad.chord_timer = nullptr;
+    }
+    if (next) {
+      auto tick = [weak = std::weak_ptr {input}, slot]() {
+        if (auto session = weak.lock()) {
+          auto &current = session->gamepads[slot];
+          current.chord_timer = nullptr;
+          if (current.id >= 0 && current.chord.deadline()) {
+            auto latest = current.gamepad_state;
+            latest.buttonFlags = current.chord.buttons();
+            tv_gamepad(session, slot, latest);
+          }
+        }
+      };
+      pad.chord_timer = task_pool.pushDelayed(std::move(tick), *next - std::chrono::steady_clock::now()).task_id;
+    }
+  }
+
+  /**
    * @brief Forward a client input packet directly to the platform backend.
    *
    * @param input Platform input backend that receives the event.
@@ -1578,6 +1633,7 @@ namespace input {
       }
     } else if (!(packet->activeGamepadMask & (1 << packet->controllerNumber)) && gamepad.id >= 0) {
       // If this is the final event for a gamepad being removed, free the gamepad and return.
+      gamepad.clear_buttons();
       ::input::free_gamepad(platf_input, gamepad.id);
       gamepad.id = -1;
       return;
@@ -1601,6 +1657,12 @@ namespace input {
       packet->rightStickX,
       packet->rightStickY
     };
+
+    // The Helios service disables the legacy single-Back shortcut.
+    if (config::input.back_button_timeout < 0ms) {
+      tv_gamepad(input, packet->controllerNumber, gamepad_state);
+      return;
+    }
 
     auto bf_new = gamepad_state.buttonFlags;
     switch (gamepad.back_button_state) {
@@ -2178,10 +2240,7 @@ namespace input {
   void reset_gamepads(const std::shared_ptr<input_t> &input) {
     for (int client_index = 0; client_index < input->gamepads.size(); ++client_index) {
       auto &gamepad = input->gamepads[client_index];
-      if (gamepad.back_timeout_id) {
-        task_pool.cancel(gamepad.back_timeout_id);
-        gamepad.back_timeout_id = nullptr;
-      }
+      gamepad.clear_buttons();
       if (gamepad.id >= 0) {
         platf::gamepad_update(platf_input, gamepad.id, {});
         platf::gamepad_touch(
@@ -2189,8 +2248,6 @@ namespace input {
           {{gamepad.id, static_cast<std::uint8_t>(client_index)}, LI_TOUCH_EVENT_CANCEL_ALL, 0, 0.0F, 0.0F, 0.0F}
         );
       }
-      gamepad.gamepad_state = {};
-      gamepad.back_button_state = button_state_e::NONE;
     }
   }
 

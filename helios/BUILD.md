@@ -21,6 +21,12 @@ The Windows workflow builds artifacts on manual runs and publishes on pushes to 
 
 Install from a verified complete package using an administrator token. The service launches its fixed broker on the active console and ties it to a Windows job. A session-specific named pipe ArcadiaHelios-<session ID> accepts one UTF-8 JSON request per connection, terminated by a newline, at most 512 KiB. Its ACL restricts control to the console owner and SYSTEM, excluding network logons. The response is one JSON line. Start accepts a private IPv4 address, 15000, 25000 or 50000 kbps, a desktop flag and up to six fixed game tile IDs with small PNGs. No command paths are accepted. Stop disables future hosting. The capture host and the library run under distinct identities. Run test-service.ps1 on an idle installation to check service lifecycle.
 
+## Controller shortcut
+
+The service sets `back_button_timeout = -1` and uses the TV shortcut. Each client controller gets its own timer on the existing serialized input queue. A one-second hold produces a 120 ms Guide pulse. The host masks the simultaneous Back and Start report until both buttons are released so emulators with their own chord cannot toggle twice. A button pressed on its own is forwarded immediately.
+
+Run `g++ -std=c++20 -O2 -Wall -Wextra -Werror -static helios/test-menu-chord.cpp -o cmake-build-win/test-menu-chord.exe && ./cmake-build-win/test-menu-chord.exe` in UCRT64. This tests report timing without requiring a physical controller or a virtual bus. Repeat on a real TV with a held chord, staggered release, a reconnect during the hold and two controllers before signing off.
+
 ## Capture and reconnect
 
 For automatic Windows capture the DXGI output list and the capture device both check the Windows primary monitor flag. Do this again after mode changes. Arcadia uses the primary display for TV sessions. Device enumeration order and monitor numbers can disagree with Windows' primary display. Do not substitute another desktop while the target display is unavailable. Explicit output choices still use the selected device name.

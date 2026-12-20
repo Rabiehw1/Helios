@@ -24,6 +24,8 @@ By default the installer creates no firewall rules. To explicitly grant home acc
 
 ## Controller
 
+If your TV uses Guide for its Home screen, hold Back and Start together for one second to send Guide to the emulator. Release both before repeating. A single Back or Start still works normally.
+
 Keyboard, mouse and touch forwarding are off. If the dashboard says the virtual gamepad is unavailable, **Driver folder** opens the bundled signed ViGEmBus 1.22.0 installer location. Installing this optional Windows driver requires administrator approval. Restart Helios afterward. Only the installer needs elevated permissions.
 
 ## Data and scope
