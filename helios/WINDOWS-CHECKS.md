@@ -26,3 +26,11 @@ The installed service kept its original paired client through the upgrade. The h
 The Windows PC could not see its own advertisement in a local browse test. On a separate Google TV the user confirmed Moonlight discovered Arcadia Helios automatically and showed the Arcadia tile. Service telemetry independently reported the original paired client connected and actively streaming. A self-query on the host is insufficient for the TV acceptance test.
 
 Use PowerShell 7 for local setup on systems where Windows PowerShell blocks local scripts. The upgrade did not change execution policy. Test automatic discovery again on a separate device after changing the selected network, installing a new service build or changing the discovery implementation.
+
+## Arcadia selection 0.1.3
+
+The preview installation pins the isolated Arcadia executable. The offline tests checked the production default, separate handoff files, and missing, altered or malformed preview selections. On Windows the service update preserved the existing home Wi-Fi scope and the paired device. The installed session helper launched the isolated preview while the production window was minimized. A second invocation reused the preview process. The original process stayed minimized throughout. The preview occupied the primary display at 1920 × 1080.
+
+The first live check uncovered a launcher timing issue. The pre-launch tick value could precede the recorded session start, so an unsigned subtraction made a fresh session appear expired. Retest full-window bounds on a real display alongside the in-memory SDL tests. A Windows helper test alone does not establish that the TV controller owns focus.
+
+A separate local stock Moonlight client paired temporarily, listed Arcadia, started the Arcadia tile and connected. The preview went from a window to 1920 × 1080 and back to the same window bounds on disconnect. The original pairing remained when the temporary test device was removed. The local capture did not show the preview as the foreground process during the stream. Verify controller focus separately on the remote TV.

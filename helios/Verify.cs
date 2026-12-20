@@ -24,6 +24,37 @@ static class Verify {
         while(!done() && watch.Elapsed.TotalSeconds<seconds){Application.DoEvents();Thread.Sleep(35);}
         if(!done())throw new Exception("Timed out in "+Field<Label>("state").Text+" "+Field<Label>("note").Text);
     }
+    /// <summary>Exercise preview selection without launching a program or touching the installed library.</summary>
+    static void CheckLibrarySelection(Type host,string home) {
+        var flags=BindingFlags.NonPublic|BindingFlags.Static;
+        var resolve=host.GetMethod("ResolveLauncher",flags);
+        var request=host.GetMethod("RequestName",flags);
+        var installed=(string)host.GetField("Launcher",flags).GetValue(null);
+        Func<string> selected=()=>(string)resolve.Invoke(null,new object[]{home});
+        Func<string,string> route=exe=>(string)request.Invoke(null,new object[]{exe});
+        Check(selected()==installed && route(installed)=="tv-request.json","Normal installations use the released launcher");
+        string marker=Path.Combine(home,"arcadia-preview.txt");
+        string path=Path.Combine(home,"Arcadia.exe");
+        File.WriteAllText(path,"preview");
+        string digest;
+        using(var hash=System.Security.Cryptography.SHA256.Create())
+            digest=BitConverter.ToString(hash.ComputeHash(File.ReadAllBytes(path))).Replace("-","");
+        try {
+            File.WriteAllLines(marker,new[]{path,digest});
+            Check(selected()==path && route(path)=="tv-preview-request.json","Isolated preview has a distinct launcher and TV request");
+            for(int test=0;test<4;test++){
+                if(test==0)File.WriteAllText(path,"changed");
+                if(test==1)File.Delete(path);
+                if(test==2)File.WriteAllLines(marker,new[]{"other.exe",digest});
+                if(test==3)File.WriteAllText(marker,"");
+                bool refused=false;
+                try { selected(); }
+                catch(TargetInvocationException ex){refused=ex.InnerException is InvalidDataException || ex.InnerException is IOException;}
+                Check(refused,"Invalid preview cannot fall back to the normal library ("+test+")");
+            }
+        }finally{File.Delete(marker);File.Delete(path);}
+    }
+
     /// <summary>Inspect packaged assets and configuration. Optional interactive loopback uses the real Windows controls.</summary>
     [STAThread] static int Main(string[] args) {
         string dist=args[0];
@@ -45,6 +76,7 @@ static class Verify {
         var host=a.GetType("Host");
         var configure=host.GetMethod("Configure",BindingFlags.NonPublic|BindingFlags.Static);
         try {
+            CheckLibrarySelection(host,home);
             foreach(string ip in new[]{"0.0.0.0","::","8.8.8.8","127.0.0.1\nupnp = enabled"}) {
                 bool refused=false;
                 try {configure.Invoke(null,new object[]{home,ip,25000,true});}

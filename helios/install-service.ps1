@@ -4,6 +4,8 @@
 [CmdletBinding(DefaultParameterSetName='Install')]
 param(
     [Parameter(ParameterSetName='Remove',Mandatory=$true)][switch]$Remove,
+    [Parameter(ParameterSetName='Install')]
+    [Parameter(ParameterSetName='LAN')][string]$PreviewLauncher,
     [Parameter(ParameterSetName='LAN',Mandatory=$true)][string]$PrivateInterface,
     [Parameter(ParameterSetName='LAN',Mandatory=$true)][string]$PrivateSubnet
 )
@@ -15,6 +17,19 @@ $id='helios'
 $owner=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $root=Join-Path ([Environment]::GetFolderPath('ProgramFiles')) $product
 $source=$PSScriptRoot
+# Preview selection is local and explicit. Do not put a user-controlled program into the service command line.
+if($PreviewLauncher){
+    if($PreviewLauncher -notmatch '^[a-zA-Z]:\\' -or [IO.Path]::GetFileName($PreviewLauncher) -ne 'arcadia.exe' -or
+        [IO.DriveInfo]::new([IO.Path]::GetPathRoot($PreviewLauncher)).DriveType -ne 'Fixed'){
+        throw 'Select a local Arcadia preview executable'
+    }
+    $preview=Get-Item -LiteralPath $PreviewLauncher
+    if($preview.PSIsContainer -or ($preview.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+        $preview.FullName -eq (Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Arcadia\arcadia.exe')){
+        throw 'The preview must be a separate Arcadia installation'
+    }
+    $digest=(Get-FileHash -LiteralPath $preview.FullName -Algorithm SHA256).Hash
+}
 $sc=Join-Path ([Environment]::SystemDirectory) 'sc.exe'
 function Invoke-ServiceCommand {
     & $sc @args | Out-Null
@@ -126,6 +141,10 @@ if(!(Test-Path $profilePath)){
 Assert-PlainDirectory $profilePath
 $folder=Join-Path $root ('host-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $folder|Out-Null
+if($PreviewLauncher){
+    # Only this versioned installation selects the preview. Ordinary installs target the released launcher.
+    [IO.File]::WriteAllLines((Join-Path $folder 'arcadia-preview.txt'),[string[]]@($preview.FullName,$digest))
+}
 $assets=Join-Path $folder 'assets'
 New-Item -ItemType Directory -Path $assets|Out-Null
 foreach($file in @("$id.exe","$id-host.exe","$id-broker.exe","$id-service.exe","$id.ico",'README.md','LICENSE','NOTICE','assets/apps.json','assets/helios.png','assets/box.png','install-service.ps1')){

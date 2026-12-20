@@ -21,6 +21,12 @@ The Windows workflow builds artifacts on manual runs and publishes on pushes to 
 
 Install from a verified complete package using an administrator token. The service launches its fixed broker on the active console and ties it to a Windows job. A session-specific named pipe ArcadiaHelios-<session ID> accepts one UTF-8 JSON request per connection, terminated by a newline, at most 512 KiB. Its ACL restricts control to the console owner and SYSTEM, excluding network logons. The response is one JSON line. Start accepts a private IPv4 address, 15000, 25000 or 50000 kbps, a desktop flag and up to six fixed game tile IDs with small PNGs. No command paths are accepted. Stop disables future hosting. The capture host and the library run under distinct identities. Run test-service.ps1 on an idle installation to check service lifecycle.
 
+## Selecting an Arcadia build
+
+The Windows installer accepts an optional `-PreviewLauncher` pointing to an isolated local Arcadia preview. It stores the absolute path and file digest beside the protected helper for this installation only. The host always registers the same fixed Helios helper for Moonlight. Only the signed-in player's helper resolves and launches the selected executable. The service and Moonlight never accept a launch path over the network or control pipe.
+
+A preview uses `tv-preview-request.json`. The installed launcher uses `tv-request.json`. Both the library and per-game tiles use the same selection. The helper matches an existing process by Windows session and full executable path. A stale or invalid selection must fail without starting the installed library. The offline package tests cover selection, routing and invalid previews. Verify a cold start and a second launch with both builds open before switching the pilot.
+
 ## Moonlight discovery
 
 The Windows host registers `_nvstream._tcp.local` on the adapter owning the selected address, using its nonzero Windows interface index for registration and withdrawal. A missing or ambiguous interface disables publication. A loopback session never registers. The existing Windows DNS Client handles mDNS. No new multicast firewall rule is required.

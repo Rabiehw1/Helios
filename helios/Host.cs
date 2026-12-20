@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.IO;
 using System.Text;
+using System.Security.Cryptography;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
@@ -43,6 +44,7 @@ internal static class Host {
     internal static readonly string Root = Path.GetDirectoryName(typeof(Host).Assembly.Location);
     internal static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),Brand.Product);
     internal static readonly string Launcher = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),Brand.Publisher,Brand.Publisher+".exe");
+    internal const string PreviewFile = "arcadia-preview.txt";
     internal const string Loopback = "127.0.0.1";
     internal static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
 
@@ -82,7 +84,8 @@ internal static class Host {
         if(mode!="none" && mode!="favourites" && mode!="recent")throw new InvalidDataException();
         if (!Interfaces().Any(p => p.Key == address) || (bitrate != 15000 && bitrate != 25000 && bitrate != 50000))
             throw new ArgumentException("Select an available connection and quality.");
-        if (!desktop && !File.Exists(Launcher)) throw new FileNotFoundException(Brand.Publisher+" was not found in Program Files (x86).");
+        if (!desktop && !File.Exists(Path.Combine(Root,PreviewFile)) && !File.Exists(Launcher))
+            throw new FileNotFoundException(Brand.Publisher+" was not found in Program Files (x86).");
         Directory.CreateDirectory(home);
         var tile = new Dictionary<string,object> {
             {"name",desktop ? "Desktop" : Brand.Publisher},{"image-path", Brand.Binary+".png"},
@@ -135,12 +138,42 @@ internal static class Host {
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
     [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h,int command);
 
-    /// <summary>Find only the installed library in this desktop session. Leave it open on disconnect.</summary>
-    internal static Process FindLibrary() {
+    /// <summary>Resolve a local, installer-selected preview only in the player helper. Fail closed on a stale selection.</summary>
+    internal static string ResolveLauncher(string root) {
+        string marker=Path.Combine(root,PreviewFile);
+        string[] lines;
+        try { lines=File.ReadAllLines(marker); }
+        catch(FileNotFoundException) { return Launcher; }
+        if(lines.Length!=2 || lines[0].Length<4 || lines[0][1]!=':' || lines[0][2]!='\\' ||
+           !String.Equals(Path.GetFileName(lines[0]),Brand.Publisher+".exe",StringComparison.OrdinalIgnoreCase) ||
+           lines[1].Length!=64)throw new InvalidDataException("Invalid Arcadia preview selection.");
+        string path=Path.GetFullPath(lines[0]);
+        if(!String.Equals(path,lines[0],StringComparison.OrdinalIgnoreCase) ||
+            String.Equals(path,Launcher,StringComparison.OrdinalIgnoreCase) ||
+            new DriveInfo(Path.GetPathRoot(path)).DriveType!=DriveType.Fixed ||
+            (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)
+            throw new InvalidDataException("Invalid Arcadia preview location.");
+        using(var input=File.OpenRead(path))
+        using(var hash=SHA256.Create()) {
+            if(!String.Equals(BitConverter.ToString(hash.ComputeHash(input)).Replace("-",""),lines[1],StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("The selected Arcadia preview has changed.");
+        }
+        return path;
+    }
+
+    /// <summary>Give only the intended library the request, even if both builds are open.</summary>
+    internal static string RequestName(string launcher) {
+        return String.Equals(launcher,Launcher,StringComparison.OrdinalIgnoreCase) ? "tv-request.json" : "tv-preview-request.json";
+    }
+
+    /// <summary>Only reuse an exact executable match in the player's Windows session.</summary>
+    internal static Process FindLibrary(string launcher) {
+        int session;
+        using(var current=Process.GetCurrentProcess())session=current.SessionId;
         foreach (var p in Process.GetProcessesByName(Brand.Publisher)) {
             try {
-                if (p.SessionId == Process.GetCurrentProcess().SessionId &&
-                    String.Equals(p.MainModule.FileName,Launcher,StringComparison.OrdinalIgnoreCase)) return p;
+                if (p.SessionId == session &&
+                    String.Equals(p.MainModule.FileName,launcher,StringComparison.OrdinalIgnoreCase)) return p;
             } catch (InvalidOperationException) {} catch (System.ComponentModel.Win32Exception) {}
             p.Dispose();
         }
@@ -154,22 +187,31 @@ internal static class Host {
     /// <summary>Only a user process may hand a TV request to the installed library.</summary>
     internal static int StartSession(string game) {
         if(System.Security.Principal.WindowsIdentity.GetCurrent().IsSystem || (game!="" && !ValidId(game)))return 2;
+        string launcher;
+        try { launcher=ResolveLauncher(Root); }
+        catch(InvalidDataException){return 3;}
+        catch(IOException){return 3;}
+        catch(UnauthorizedAccessException){return 3;}
+        catch(ArgumentException){return 3;}
+        catch(NotSupportedException){return 3;}
         int width,height;
         int.TryParse(Environment.GetEnvironmentVariable("SUNSHINE_CLIENT_WIDTH"),out width);
         int.TryParse(Environment.GetEnvironmentVariable("SUNSHINE_CLIENT_HEIGHT"),out height);
         Directory.CreateDirectory(Home);
-        string handoff=Path.Combine(Home,"tv-request.json");
+        string handoff=Path.Combine(Home,RequestName(launcher));
         string tmp=handoff+"."+Guid.NewGuid().ToString("N");
         File.WriteAllText(tmp,Json.Serialize(new{width=width,height=height,game=game}),new UTF8Encoding(false));
         if(File.Exists(handoff))File.Replace(tmp,handoff,null);else File.Move(tmp,handoff);
-        var library=FindLibrary();
-        if (library==null) {
-            Process.Start(new ProcessStartInfo(Launcher,"--helios"){WorkingDirectory=Path.GetDirectoryName(Launcher),UseShellExecute=false}).Dispose();
-        } else {
-            IntPtr window=library.MainWindowHandle;
-            if (IsIconic(window)) ShowWindowAsync(window,9);
-            SetForegroundWindow(window);
-            library.Dispose();
+        using(var library=FindLibrary(launcher)) {
+            if (library==null) {
+                Process.Start(new ProcessStartInfo(launcher,"--helios"){
+                    WorkingDirectory=Path.GetDirectoryName(launcher),UseShellExecute=false
+                }).Dispose();
+            } else {
+                IntPtr window=library.MainWindowHandle;
+                if (IsIconic(window)) ShowWindowAsync(window,9);
+                SetForegroundWindow(window);
+            }
         }
         return 0;
     }

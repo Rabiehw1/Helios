@@ -28,7 +28,11 @@ Keyboard, mouse and touch forwarding are off. If the dashboard says the virtual 
 
 ## Data and scope
 
-Host settings, logs, the host certificate, private key and paired devices are kept per Windows user under `%LOCALAPPDATA%\Arcadia Helios`. Never share this folder. Pairing and bitrate persist. Each new dashboard session defaults to local-only and Arcadia. The optional Windows service keeps its own settings in a protected, account-specific folder under Program Files. It copies your identity and pairings at first installation. It serves only the installing account on the local console, preserves the session when locked and stops the worker at sign-out. Windows lock and UAC display behavior requires an on-device check. Arcadia needs to be installed at `%ProgramFiles(x86)%\Arcadia\arcadia.exe`.
+Host settings, logs, the host certificate, private key and paired devices are kept per Windows user under `%LOCALAPPDATA%\Arcadia Helios`. Never share this folder. Pairing and bitrate persist. Each new dashboard session defaults to local-only and Arcadia. The optional Windows service keeps its own settings in a protected, account-specific folder under Program Files. It copies your identity and pairings at first installation. It serves only the installing account on the local console, preserves the session when locked and stops the worker at sign-out. Windows lock and UAC display behavior requires an on-device check. The default library is `%ProgramFiles(x86)%\Arcadia\arcadia.exe`.
+
+## Preview testing
+
+For an isolated Arcadia test, run the installer with `-PreviewLauncher` and the absolute path to the matching preview's `arcadia.exe`. Both the Arcadia tile and individual games will use that build. The installer pins the executable location and SHA-256 digest for this service installation. Reinstall with the new preview path after rebuilding the preview. Run the installer without the preview option to restore the default library. Pairings are retained.
 
 ## Credits
 
