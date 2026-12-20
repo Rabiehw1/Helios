@@ -484,8 +484,6 @@ int main(int argc, char *argv[]) {
     return -1;
   }
 
-  // Add the selected address in Moonlight. Avoid multicast announcements on unrelated interfaces.
-
   // FIXME: Temporary workaround: Simple-Web_server needs to be updated or replaced
   if (shutdown_event->peek()) {
     return lifetime::desired_exit_code;
@@ -494,6 +492,11 @@ int main(int argc, char *argv[]) {
   std::jthread httpThread {nvhttp::start};
   std::jthread configThread {helios::control_loop};
   std::jthread rtspThread {rtsp_stream::start};
+
+#ifdef _WIN32
+  // Advertise only on the interface bound by this host. A PC-only session stays invisible.
+  auto discovery = config::sunshine.bind_address == "127.0.0.1" ? nullptr : platf::publish::start();
+#endif
 
 #ifdef _WIN32
   // If we're using the default port and GameStream is enabled, warn the user

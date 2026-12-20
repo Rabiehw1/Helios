@@ -8,6 +8,8 @@
 #include <WinSock2.h>
 #include <Windows.h>
 // clang-format on
+#include <ws2tcpip.h>
+#include <iphlpapi.h>
 #include <WinDNS.h>
 #include <winerror.h>
 
@@ -148,7 +150,63 @@ namespace platf::publish {
     alarm->ring(pInstance);
   }
 
-  static int service(bool enable, PDNS_SERVICE_INSTANCE &existing_instance) {
+  /**
+   * @brief Find the single live IPv4 adapter that owns the selected LAN address.
+   * @param address Network-order address of the GameStream listener.
+   * @return The interface index, or zero to disable discovery on ambiguous or missing adapters.
+   */
+  static ULONG discovery_interface(IP4_ADDRESS address) {
+    ULONG size = 16384;
+    std::vector<unsigned char> buffer;
+    for (int attempt = 0; attempt < 3; ++attempt) {
+      buffer.resize(size);
+      auto *list = reinterpret_cast<IP_ADAPTER_ADDRESSES *>(buffer.data());
+      auto status = GetAdaptersAddresses(AF_INET, GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER,
+                                         nullptr, list, &size);
+      if (status == ERROR_BUFFER_OVERFLOW) {
+        continue;
+      }
+      if (status != NO_ERROR) {
+        break;
+      }
+      ULONG index = 0;
+      for (auto *adapter = list; adapter; adapter = adapter->Next) {
+        if (adapter->OperStatus != IfOperStatusUp ||
+            (adapter->IfType != IF_TYPE_ETHERNET_CSMACD && adapter->IfType != IF_TYPE_IEEE80211)) {
+          continue;
+        }
+        for (auto *item = adapter->FirstUnicastAddress; item; item = item->Next) {
+          auto *ip = reinterpret_cast<const sockaddr_in *>(item->Address.lpSockaddr);
+          if (ip && ip->sin_family == AF_INET && ip->sin_addr.s_addr == address) {
+            if (index && index != adapter->IfIndex) {
+              return 0;
+            }
+            index = adapter->IfIndex;
+          }
+        }
+      }
+      return index;
+    }
+    return 0;
+  }
+
+  /**
+   * @brief Register or remove the GameStream record on the original Windows adapter.
+   * @param enable Register when true, deregister otherwise.
+   * @param existing_instance Windows registration retained for the lifetime of the listener.
+   * @param index Saved adapter index, also used if the address disappears before shutdown.
+   * @return Zero on success, negative on failure.
+   */
+  static int service(bool enable, PDNS_SERVICE_INSTANCE &existing_instance, ULONG &index) {
+    IP4_ADDRESS address {};
+    if (enable) {
+      if (InetPtonA(AF_INET, config::sunshine.bind_address.c_str(), &address) != 1 ||
+          !(index = discovery_interface(address))) {
+        // InterfaceIndex zero would publish on every network, including VPNs.
+        BOOST_LOG(warning) << "No unique LAN adapter for Moonlight discovery"sv;
+        return -1;
+      }
+    }
     auto alarm = safe::make_alarm<PDNS_SERVICE_INSTANCE>();
 
     std::wstring domain = utf_utils::from_utf8(SERVICE_TYPE_DOMAIN);
@@ -161,6 +219,8 @@ namespace platf::publish {
     instance.pszInstanceName = name.data();
     instance.wPort = net::map_port(nvhttp::PORT_HTTP);
     instance.pszHostName = host.data();
+    instance.ip4Address = &address;
+    instance.dwInterfaceIndex = index;
 
     // Setting these values ensures Windows mDNS answers comply with RFC 1035.
     // If these are unset, Windows will send a TXT record that has zero strings,
@@ -179,6 +239,7 @@ namespace platf::publish {
 
     DNS_SERVICE_REGISTER_REQUEST req {};
     req.Version = DNS_QUERY_REQUEST_VERSION1;
+    req.InterfaceIndex = index;
     req.pQueryContext = alarm.get();
     req.pServiceInstance = enable ? &instance : existing_instance;
     req.pRegisterCompletionCallback = register_cb;
@@ -221,27 +282,28 @@ namespace platf::publish {
   public:
     mdns_registration_t():
         existing_instance(nullptr) {
-      if (service(true, existing_instance)) {
-        BOOST_LOG(error) << "Unable to register Sunshine mDNS service"sv;
+      if (service(true, existing_instance, index)) {
+        BOOST_LOG(error) << "Unable to register Moonlight discovery"sv;
         return;
       }
 
-      BOOST_LOG(info) << "Registered Sunshine mDNS service"sv;
+      BOOST_LOG(info) << "Registered Moonlight discovery on interface "sv << index;
     }
 
     ~mdns_registration_t() override {
       if (existing_instance) {
-        if (service(false, existing_instance)) {
-          BOOST_LOG(error) << "Unable to unregister Sunshine mDNS service"sv;
+        if (service(false, existing_instance, index)) {
+          BOOST_LOG(error) << "Unable to unregister Moonlight discovery"sv;
           return;
         }
 
-        BOOST_LOG(info) << "Unregistered Sunshine mDNS service"sv;
+        BOOST_LOG(info) << "Unregistered Moonlight discovery"sv;
       }
     }
 
   private:
-    PDNS_SERVICE_INSTANCE existing_instance;
+    PDNS_SERVICE_INSTANCE existing_instance;  ///< Registration returned by Windows.
+    ULONG index = 0;  ///< Original adapter for deregistration.
   };
 
   /**

@@ -18,3 +18,11 @@ The local x64 build ran as the signed-in user. Testing used stock portable Moonl
 The owner verified Google TV and physical controller playback on the original preview. On Windows the service registered with automatic startup and ran a separate console broker. It started offline, rejected the wildcard address and opened only the selected loopback sockets. Closing the control client left the stream host running. A temporary Moonlight client paired beside the original client. Both survived a host restart. The temporary device listed Arcadia, connected, was identified as the sole active client and was revoked without removing the original. Hosting was stopped afterward. The service remains available.
 
 Secure-desktop transitions and a full Windows reboot were not exercised. TV acceptance was reported by the owner before installing the service. The CI release still requires a repository and its release signing secret.
+
+## Home network discovery 0.1.2
+
+The installed service kept its original paired client through the upgrade. The home-network preflight accepted the selected private Wi-Fi subnet and rejected a larger prefix, a different subnet, the default route and Any. The new program path, both port sets, private profile, interface and exact address filters passed the read-only discovery test. The host returned the expected name and address from GameStream.
+
+The Windows PC could not see its own advertisement in a local browse test. On a separate Google TV the user confirmed Moonlight discovered Arcadia Helios automatically and showed the Arcadia tile. Service telemetry independently reported the original paired client connected and actively streaming. A self-query on the host is insufficient for the TV acceptance test.
+
+Use PowerShell 7 for local setup on systems where Windows PowerShell blocks local scripts. The upgrade did not change execution policy. Test automatic discovery again on a separate device after changing the selected network, installing a new service build or changing the discovery implementation.

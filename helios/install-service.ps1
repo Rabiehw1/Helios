@@ -1,8 +1,12 @@
 #Requires -Version 5.1
 #Requires -RunAsAdministrator
-# Install from a verified Helios package. Does not enable streaming, change firewall rules or install drivers.
-[CmdletBinding()]
-param([switch]$Remove)
+# Install a verified package. New LAN rules require explicit approval of a private interface and CIDR.
+[CmdletBinding(DefaultParameterSetName='Install')]
+param(
+    [Parameter(ParameterSetName='Remove',Mandatory=$true)][switch]$Remove,
+    [Parameter(ParameterSetName='LAN',Mandatory=$true)][string]$PrivateInterface,
+    [Parameter(ParameterSetName='LAN',Mandatory=$true)][string]$PrivateSubnet
+)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 $service='ArcadiaHelios'
@@ -38,7 +42,42 @@ if($prior){
     $old=(Get-ItemProperty -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\$service" -Name ImagePath).ImagePath
     if(!$old.Trim('"').StartsWith($root+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'Service name already in use'}
 }
+# Only manage the two rules created by this installer for the previously registered program.
+$ports=@{TCP=@('47984','47989','48010');UDP=@('47998','47999','48000')}
+$previousRules=@{}
+foreach($protocol in $ports.Keys){
+    $name="$service-Home-$protocol"
+    $rule=Get-NetFirewallRule -PolicyStore PersistentStore -Name $name -ErrorAction SilentlyContinue
+    if(!$rule){continue}
+    if(!$prior -or $rule.Group -ne $product){throw "Unrecognized firewall rule $name"}
+    $previousHost=Join-Path (Split-Path -Parent $old.Trim('"')) "$id-host.exe"
+    if(($rule | Get-NetFirewallApplicationFilter).Program -ne $previousHost){throw "Unexpected program for $name"}
+    $previousRules[$protocol]=$rule
+}
+if($PSCmdlet.ParameterSetName -eq 'LAN'){
+    if($previousRules.Count){throw 'Remove the existing Helios home network rules before changing their scope.'}
+    if([Management.Automation.WildcardPattern]::ContainsWildcardCharacters($PrivateInterface)){throw 'Specify one network adapter'}
+    $cards=@(Get-NetAdapter | Where-Object {$_.Name -eq $PrivateInterface -and $_.Status -eq 'Up'})
+    if($cards.Count -ne 1){throw 'Select a connected home network adapter'}
+    $index=$cards[0].ifIndex
+    if((Get-NetConnectionProfile -InterfaceIndex $index).NetworkCategory -ne 'Private'){throw 'Home network must be Private'}
+    # Match the exact directly attached IPv4 prefix. Never accept Any, a route through a VPN, or a wider network.
+    $matchesFound=@(foreach($ip in Get-NetIPAddress -InterfaceIndex $index -AddressFamily IPv4 -AddressState Preferred){
+        $bytes=[Net.IPAddress]::Parse($ip.IPAddress).GetAddressBytes()
+        $bits=$ip.PrefixLength
+        if(!(($bytes[0] -eq 10 -and $bits -ge 8) -or
+             ($bytes[0] -eq 172 -and $bytes[1] -ge 16 -and $bytes[1] -le 31 -and $bits -ge 12) -or
+             ($bytes[0] -eq 192 -and $bytes[1] -eq 168 -and $bits -ge 16))){continue}
+        for($i=0;$i -lt 4;$i++){
+            $shift=[Math]::Min(8,[Math]::Max(0,8*($i+1)-[int]$bits))
+            $bytes[$i]=$bytes[$i] -band (255 -shl $shift)
+        }
+        if("$($bytes -join '.')/$bits" -eq $PrivateSubnet){$ip.IPAddress}
+    })
+    if($matchesFound.Count -ne 1){throw 'The requested home subnet must match one private IPv4 subnet on the selected interface'}
+}
 if($Remove){
+    foreach($rule in $previousRules.Values){Remove-NetFirewallRule -InputObject $rule}
     if($prior){Stop-Service -Name $service -ErrorAction Stop; Invoke-ServiceCommand delete $service}
     Write-Output 'Service unregistered. Settings and pairings were retained.'
     return
@@ -109,6 +148,9 @@ if(Test-Path -LiteralPath $controller){
     [IO.File]::Copy($controller,(Join-Path $folder 'controller\ViGEmBus_1.22.0_x64_x86_arm64.exe'),$false)
 }
 $binary='"'+(Join-Path $folder "$id-service.exe")+'"'
+$newHost=Join-Path $folder "$id-host.exe"
+$added=@()
+$moved=@()
 try {
     if($prior){
         Stop-Service -Name $service
@@ -120,9 +162,30 @@ try {
     }
     Start-Service -Name $service
     (Get-Service $service).WaitForStatus('Running',[TimeSpan]::FromSeconds(15))
+    foreach($protocol in $ports.Keys){
+        $name="$service-Home-$protocol"
+        if($previousRules.ContainsKey($protocol)){
+            # Versioned installation paths change. Retain the original profile, address and port restrictions.
+            Set-NetFirewallRule -PolicyStore PersistentStore -Name $name -Program $newHost
+            $moved+=$name
+        }elseif($PSCmdlet.ParameterSetName -eq 'LAN'){
+            $options=@{
+                Name=$name; DisplayName="$product home streaming ($protocol)"; Group=$product
+                Direction='Inbound'; Action='Allow'; Profile='Private'; Enabled='True'
+                Program=$newHost; InterfaceAlias=$PrivateInterface; LocalAddress=$matchesFound[0]
+                RemoteAddress=$PrivateSubnet; Protocol=$protocol; LocalPort=$ports[$protocol]
+                EdgeTraversalPolicy='Block'; PolicyStore='PersistentStore'
+            }
+            New-NetFirewallRule @options | Out-Null
+            $added+=$name
+        }
+    }
     Write-Output 'Helios service running.'
 }catch{
+    foreach($name in $added){Remove-NetFirewallRule -PolicyStore PersistentStore -Name $name -ErrorAction Continue}
+    foreach($name in $moved){Set-NetFirewallRule -PolicyStore PersistentStore -Name $name -Program $previousHost -ErrorAction Continue}
     if($prior){
+        Stop-Service -Name $service -ErrorAction Continue
         $svc=Get-CimInstance Win32_Service -Filter "Name='$service'"
         Invoke-CimMethod -InputObject $svc -MethodName Change -Arguments @{PathName=$old}|Out-Null
         Start-Service $service

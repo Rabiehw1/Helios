@@ -1,6 +1,6 @@
 # Arcadia Helios for Windows
 
-Helios streams your Windows display and system audio to Moonlight. It runs in the notification area while your Windows session is open. It starts offline and never opens ports on your router.
+Helios streams your Windows display and system audio to Moonlight. It runs in the notification area while your Windows session is open. The first installation starts offline. It never opens ports on your router.
 
 ## Start the host
 
@@ -18,7 +18,9 @@ Run the included install-service.ps1 as administrator from a verified extracted 
 
 Use Moonlight's Add PC option and enter the IPv4 address shown by Helios. Automatic discovery is off. Enter the four-digit PIN from the TV into Helios. Check the requesting device and address before selecting **Pair**. Choose **Forget** to remove a device and end the active stream.
 
-Helios does not change firewall rules. A TV needs a route to the selected PC on the private home network. Limit access to the intended device and keep public access off. The default **This PC only** cannot accept TV connections.
+On a home connection, Moonlight should discover **Arcadia Helios**. Select that PC to see **Arcadia** and any game tiles. If the TV's network filters multicast, use **Add PC** with the IPv4 address shown by Helios. **This PC only** disables discovery and cannot accept TV connections.
+
+By default the installer creates no firewall rules. To explicitly grant home access, run the administrator installer with both `-PrivateInterface` and `-PrivateSubnet` set to the private adapter's exact name and directly attached IPv4 subnet in CIDR notation. This limits inbound traffic to the installed host program, the selected interface and local address, the home subnet and the Private profile. Updates retain the scope and update the program path. Uninstall removes the managed rules. If your address changes, recheck the rules. Keep public access off.
 
 ## Controller
 

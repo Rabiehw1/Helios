@@ -21,6 +21,12 @@ The Windows workflow builds artifacts on manual runs and publishes on pushes to 
 
 Install from a verified complete package using an administrator token. The service launches its fixed broker on the active console and ties it to a Windows job. A session-specific named pipe ArcadiaHelios-<session ID> accepts one UTF-8 JSON request per connection, terminated by a newline, at most 512 KiB. Its ACL restricts control to the console owner and SYSTEM, excluding network logons. The response is one JSON line. Start accepts a private IPv4 address, 15000, 25000 or 50000 kbps, a desktop flag and up to six fixed game tile IDs with small PNGs. No command paths are accepted. Stop disables future hosting. The capture host and the library run under distinct identities. Run test-service.ps1 on an idle installation to check service lifecycle.
 
+## Moonlight discovery
+
+The Windows host registers `_nvstream._tcp.local` on the adapter owning the selected address, using its nonzero Windows interface index for registration and withdrawal. A missing or ambiguous interface disables publication. A loopback session never registers. The existing Windows DNS Client handles mDNS. No new multicast firewall rule is required.
+
+The optional home-network rules permit only the installed host's TCP 47984, 47989 and 48010 and UDP 47998 through 48000. Ordinary upgrades move existing program filters without broadening their scope. On a private LAN run `test-discovery.ps1` with the approved address, interface and subnet to check the installation. Confirm the PC appears in Moonlight on a second device as well.
+
 ## Local control protocol
 
 A controller writes the restricted host config and one application to a per-user folder. Set HELIOS_HOME to that absolute folder. Start helios-host.exe in its own installation directory with redirected standard handles and no shell. Only the initiating process should hold the write end of the input pipe. Read diagnostic logs from stderr independently. A closed input pipe shuts down the host. No administration web server is started.
