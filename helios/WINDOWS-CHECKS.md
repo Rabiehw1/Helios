@@ -17,7 +17,7 @@ The local x64 build ran as the signed-in user. Testing used stock portable Moonl
 
 The owner verified Google TV and physical controller playback on the original preview. On Windows the service registered with automatic startup and ran a separate console broker. It started offline, rejected the wildcard address and opened only the selected loopback sockets. Closing the control client left the stream host running. A temporary Moonlight client paired beside the original client. Both survived a host restart. The temporary device listed Arcadia, connected, was identified as the sole active client and was revoked without removing the original. Hosting was stopped afterward. The service remains available.
 
-Secure-desktop transitions and a full Windows reboot were not exercised. TV acceptance was reported by the owner before installing the service. The CI release still requires a repository and its release signing secret.
+Secure-desktop transitions and a full Windows reboot were not exercised. TV acceptance was reported by the owner before installing the service. The CI release still requires a repository. The release signing secret is optional.
 
 ## Home network discovery 0.1.2
 

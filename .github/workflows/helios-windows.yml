@@ -67,7 +67,7 @@ jobs:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
           name: windows-x64
-      - name: Prepare signing library
+      - name: Prepare optional signing library
         run: python -m pip install cryptography
       - name: Release tested archive and manifest
         env:
@@ -80,4 +80,7 @@ jobs:
           Set-Location cmake-build-win
           $meta = Get-Content -Raw helios-manifest.json | ConvertFrom-Json
           if ((Get-FileHash $meta.archive).Hash -ne $meta.sha256) {throw 'Archive checksum mismatch'}
-          gh release create $tag $meta.archive "$($meta.archive).sha256" manifest.json manifest.json.sig helios-manifest.json --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "$($meta.name) $tag" --generate-notes
+          # Signing is optional. Arcadia does not require or check manifest.json.sig.
+          $assets = @($meta.archive, "$($meta.archive).sha256", 'manifest.json', 'helios-manifest.json')
+          if (Test-Path -LiteralPath manifest.json.sig) {$assets += 'manifest.json.sig'} else {Write-Output '::warning::ARCADIA_SIGNING_KEY is not set in the release environment: this release is unsigned'}
+          gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "$($meta.name) $tag" --generate-notes

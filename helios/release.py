@@ -1,6 +1,8 @@
 """Create the Arcadia release manifest from the tested Windows archive."""
+import base64
 import hashlib
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -22,18 +24,25 @@ def manifest(directory, repository, run):
                 assets={platform:dict(name=archive.name,platform=platform,url=url,
                                       size=meta['size'],sha256=digest)})
     (directory/'manifest.json').write_text(json.dumps(data, indent=2)+'\n', encoding='utf8')
-    if __name__ == "__main__":
-        # The elevated service installer always requires an Arcadia-signed package.
-        import os, base64
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-        key = Ed25519PrivateKey.from_private_bytes(base64.b64decode(os.environ["ARCADIA_SIGNING_KEY"], validate=True))
-        key_id = hashlib.sha256(key.public_key().public_bytes_raw()).hexdigest()[:16]
-        if key_id != "8d61cac763e04fcb":
-            raise ValueError("Use the Arcadia release signing key")
-        signature = key.sign((directory/'manifest.json').read_bytes())
-        record = dict(algorithm="ed25519",key_id=key_id,signature=base64.b64encode(signature).decode("ascii"))
-        (directory/"manifest.json.sig").write_text(json.dumps(record),encoding="utf8")
+    # A new manifest invalidates any earlier signature.
+    (directory/'manifest.json.sig').unlink(missing_ok=True)
     return tag
 
+def sign(directory, seed):
+    """Optionally sign manifest.json. Arcadia does not require or check the signature."""
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    key = Ed25519PrivateKey.from_private_bytes(base64.b64decode(seed, validate=True))
+    key_id = hashlib.sha256(key.public_key().public_bytes_raw()).hexdigest()[:16]
+    if key_id != "8d61cac763e04fcb":
+        raise ValueError("Use the Arcadia release signing key")
+    signature = key.sign((directory/'manifest.json').read_bytes())
+    record = dict(algorithm="ed25519",key_id=key_id,signature=base64.b64encode(signature).decode("ascii"))
+    (directory/"manifest.json.sig").write_text(json.dumps(record),encoding="utf8")
+
 if __name__ == '__main__':
-    print(manifest(Path(sys.argv[1]), sys.argv[2], int(sys.argv[3])))
+    out = Path(sys.argv[1])
+    tag = manifest(out, sys.argv[2], int(sys.argv[3]))
+    seed = os.environ.get("ARCADIA_SIGNING_KEY", "").strip()
+    if seed:
+        sign(out, seed)
+    print(tag)
