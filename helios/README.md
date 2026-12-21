@@ -40,6 +40,10 @@ For an isolated Arcadia test, run the installer with `-PreviewLauncher` and the 
 
 Use `-PrivateTV` together with `-PreviewLauncher` to select the Reality pilot. The preview needs exactly one extended, non-primary Virtual Display Driver monitor, a dedicated Arcadia preview, and Reality with the private-tv-v1 capability. Install the signed virtual adapter separately. This mode excludes desktop capture and listens for a local 48 kHz stereo stream from the active emulator. Keep Moonlight on stereo. Run the Windows display selector test before connecting. Physical desktop audio and other applications must stay off the TV during testing. The virtual display is part of the same Windows session. Keep other windows off that monitor. Remove the option on reinstall to revert to ordinary game streaming.
 
+On Windows the private display follows the stream viewport and requested FPS at RTSP setup, including resumes. The first viewer sets the mode. Additional viewers cannot resize an active stream. Resolution must match a driver mode. If the exact rate is unavailable the closest advertised progressive refresh wins, with ties going higher. An unsupported size keeps the current virtual mode. The selected mode stays in place across disconnects and is re-evaluated on the next stream. Windows display settings are never saved to the registry. The host log records requested and applied modes. Normal desktop streaming is unaffected.
+
+Run `helios/test-private-mode.cpp` for selection checks. Only run its `--live` option on an idle test machine with the virtual driver installed. It switches that output through 720p30, 1080p60/120, 1440p60 and 4K60 before restoring the previous mode. The emulator's internal rendering scale is independent of these display settings.
+
 ## Credits
 
 This Windows host is derived from Sunshine v2026.914.233613 at commit `63d35f702ee9e362e43263742981836ec0710384`. See LICENSE and NOTICE. The separate ViGEmBus installer is distributed unchanged with its own license. Source and build notes are in the Helios repository.

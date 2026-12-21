@@ -31,6 +31,9 @@ extern "C" {
 #include "stream.h"
 #include "sync.h"
 #include "video.h"
+#ifdef _WIN32
+  #include "helios/private_mode.h"
+#endif
 
 namespace asio = boost::asio;
 
@@ -1317,10 +1320,32 @@ namespace rtsp_stream {
       return;
     }
 
+#ifdef _WIN32
+    // ANNOUNCE supplies the actual viewport and stream FPS even for clients
+    // that omit mode on resume. A second viewer must not resize a live game.
+    private_tv::Transition tv_mode;
+    if (GetEnvironmentVariableW(L"HELIOS_PRIVATE_TV", nullptr, 0) && server->session_count() == 0) {
+      const auto &m = config.monitor;
+      const private_tv::Mode requested {m.width, m.height, m.framerate};
+      if (!tv_mode.match(requested)) {
+        BOOST_LOG(error) << "Private TV display unavailable"sv;
+        respond(sock, session, &option, 503, "Service Unavailable", req->sequenceNumber, {});
+        return;
+      }
+      BOOST_LOG(info) << "Private TV requested "sv << m.width << 'x' << m.height << '@' << m.framerate
+                      << " applied "sv << tv_mode.after.width << 'x' << tv_mode.after.height << '@' << tv_mode.after.hz;
+      if (tv_mode.after != requested) {
+        BOOST_LOG(warning) << "Exact private TV mode unavailable, using supported output"sv;
+      }
+    }
+#endif
     auto stream_session = stream::session::alloc(config, session);
     server->insert(stream_session);
 
     if (stream::session::start(*stream_session, sock.remote_endpoint().address().to_string())) {
+#ifdef _WIN32
+      tv_mode.rollback();
+#endif
       BOOST_LOG(error) << "Failed to start a streaming session"sv;
 
       server->remove(stream_session);
