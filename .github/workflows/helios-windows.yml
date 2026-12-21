@@ -57,7 +57,8 @@ jobs:
             cmake-build-win/helios-manifest.json
             helios/release.py
   release:
-    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    # Publish only from main, whatever the repository's default branch is.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: build
     environment: release
     runs-on: windows-2022

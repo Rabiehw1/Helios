@@ -15,7 +15,7 @@ In PowerShell 7, run `./helios/package.ps1 -Test`. This compiles the dashboard w
 
 For an interactive test in an idle desktop session with Arcadia installed, set `HELIOS_TEST_WINDOWS=1` before running the checks. To include pairing and the real library launch, set `HELIOS_TEST_MOONLIGHT` to an isolated copy of stock Moonlight.exe with portable.dat and a clean client profile. This test needs the standard host ports free. Do not use a personal Moonlight profile. The test creates a fresh isolated host profile, checks the loopback listeners and disconnect behavior, and deletes test pairing material from the host. Discard the isolated test client profile afterward.
 
-The Windows workflow builds artifacts on manual runs and publishes on pushes to the default main branch. Upstream workflows are retained outside the active workflow directory. The workflow emits manifest.json in Arcadia's release format. Signing is optional: when ARCADIA_SIGNING_KEY is set in the release environment, it also publishes manifest.json.sig. Arcadia does not require or check the signature. No secrets belong in the repository.
+The Windows workflow builds artifacts on manual runs and publishes on pushes to main. Other branches, including prerelease branches, never publish. Upstream workflows are retained outside the active workflow directory. The workflow emits manifest.json in Arcadia's release format. Signing is optional: when ARCADIA_SIGNING_KEY is set in the release environment, it also publishes manifest.json.sig. Arcadia does not require or check the signature. No secrets belong in the repository.
 
 ## Service controls
 
