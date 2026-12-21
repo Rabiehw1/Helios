@@ -61,3 +61,11 @@ Arcadia mode uses [Windows application loopback](https://learn.microsoft.com/en-
 Test 50 and 60000/1001 content with a client negotiated at 60 and again at 30. Check the host capture rate log, the actual TV cadence, any repeats and the reset to the negotiated rate on return. The host only adjusts capture pacing. It never requests a system display change. Test player 2 arriving first, controller removal during gameplay, releasing held inputs and reconnecting in reverse order. A live player assignment depends on the Windows device order and the emulator's mapping.
 
 The separate [Phase 4 prototype](../shared/frames/README.md) remains outside the shipped capture path.
+
+## Stereo playback on TV speakers
+
+Compare the same opening and the same gameplay scene with only one set of speakers audible at a time. If the PC is audible in the room, silence its physical speakers separately. Muting the Windows game session can also silence process loopback. Leave the system volume and the game's mix unchanged during the comparison.
+
+For a two-speaker TV, test Moonlight Stereo and PCM stereo on the playback device. Note the original output format first. Check the opening, dialogue, music and effects independently. Repeat after reconnecting. Keep surround-capable setups separate from this stereo test.
+
+In the December 20, 2026 test with a Hisense Roku TV, listening to the TV alone cleared the opening. In 007 Everything or Nothing, gunshots remained quiet until the playback device was set to PCM stereo. Changing Moonlight's equalizer support made the result worse. Helios 0.1.7 logged 48 kHz stereo at 256 kbps. Raising the bitrate alone did not resolve either symptom. The exact processing stage inside the playback device was not measured.

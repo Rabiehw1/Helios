@@ -55,7 +55,7 @@ namespace audio {
       1,
       1,
       platf::speaker::map_stereo.data(),
-      96000,
+      256000,
     },
     {
       SAMPLE_RATE,

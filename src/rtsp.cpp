@@ -1279,8 +1279,11 @@ namespace rtsp_stream {
       }
 
       // Adjust the bitrate to account for audio traffic bandwidth usage (capped at 20% reduction).
-      // The bitrate per channel is 256 Kbps for high quality mode and 96 Kbps for normal quality.
-      auto audioBitrateAdjustment = (config.audio.flags[audio::config_t::HIGH_QUALITY] ? 256 : 96) * config.audio.channels;
+      // Stereo rates are totals for a coupled pair. Keep the per-channel reserve for surround.
+      const bool high_quality = config.audio.flags[audio::config_t::HIGH_QUALITY];
+      const auto audioBitrateAdjustment = config.audio.channels == 2 ?
+        audio::stream_configs[high_quality ? audio::HIGH_STEREO : audio::STEREO].bitrate / 1000 :
+        (high_quality ? 256 : 96) * config.audio.channels;
       configuredBitrateKbps -= std::min((std::int64_t) audioBitrateAdjustment, configuredBitrateKbps / 5);
 
       // Reduce it by another 500Kbps to account for A/V packet overhead and control data
