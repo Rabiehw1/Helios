@@ -80,6 +80,16 @@ int main(int argc, char **argv) {
   CHECK(w);
   selection watch;
   CHECK(!watch.check(w));
+  CHECK(SetPropW(w, L"Arcadia.TV.Intro.v1", reinterpret_cast<HANDLE>(1)));
+  watch.refresh();
+  CHECK(!private_source());
+  CHECK(SetEnvironmentVariableW(L"HELIOS_PRIVATE_TV", L"1"));
+  watch.refresh();
+  CHECK(private_source() == GetCurrentProcessId() && !child_pid.load());
+  RemovePropW(w, L"Arcadia.TV.Intro.v1");
+  watch.refresh();
+  CHECK(!private_source());
+  CHECK(SetEnvironmentVariableW(L"HELIOS_PRIVATE_TV", nullptr));
   auto publish = [w](DWORD pid) {
     SetPropW(w, L"Arcadia.TV.Rate.v1", reinterpret_cast<HANDLE>(5000));
     SetPropW(w, L"Arcadia.TV.Game.v1", reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(pid)));

@@ -14,6 +14,13 @@
 namespace helios::tv {
   using handle = std::unique_ptr<void, decltype(&CloseHandle)>;  ///< Owned process or token.
   inline std::atomic<DWORD> child_pid {0};  ///< Valid only while Arcadia advertises this live child.
+  // Only the explicitly selected launcher can supply its own Power On audio.
+  // This ID never authorizes application loopback or controller routing.
+  inline std::atomic<DWORD> intro_pid {0};
+  inline DWORD private_source() {
+    const DWORD game = child_pid.load();
+    return game ? game : intro_pid.load();
+  }
   inline std::atomic<unsigned> rate {0};  ///< 5000 or 5994, zero for client pacing.
 
   /** @brief Return the selected launcher path from the broker, empty for explicit Desktop mode. */
@@ -105,6 +112,22 @@ namespace helios::tv {
           return TRUE;
         }, reinterpret_cast<LPARAM>(this));
       }
+      DWORD intro = 0;
+      if (!game && !launcher().empty() && GetEnvironmentVariableW(L"HELIOS_PRIVATE_TV", nullptr, 0)) {
+        EnumWindows([](HWND w, LPARAM param) -> BOOL {
+          if (!GetPropW(w, L"Arcadia.TV.Intro.v1")) return TRUE;
+          DWORD pid=0, session=0, other=0;
+          if (!GetWindowThreadProcessId(w,&pid) || !ProcessIdToSessionId(pid,&session) ||
+              !ProcessIdToSessionId(GetCurrentProcessId(),&other) || session!=other) return TRUE;
+          handle app(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid),CloseHandle);
+          wchar_t path[32768]{};
+          DWORD len=32768;
+          if (!app || !QueryFullProcessImageNameW(app.get(),0,path,&len) || _wcsicmp(path,launcher().c_str())) return TRUE;
+          *reinterpret_cast<DWORD*>(param)=pid;
+          return FALSE;
+        },reinterpret_cast<LPARAM>(&intro));
+      }
+      intro_pid.store(intro);
       child_pid.store(game ? GetProcessId(game.get()) : 0);
       rate.store(game ? hint : 0);
     }
@@ -118,6 +141,7 @@ namespace helios::tv {
       current.refresh();
       std::this_thread::sleep_for(std::chrono::milliseconds(80));
     }
+    intro_pid.store(0);
     child_pid.store(0);
     rate.store(0);
   }

@@ -580,8 +580,9 @@ namespace platf::audio {
 
     /** @brief Keep sending silence during library navigation or any activation failure. */
     capture_e sample(std::vector<float> &out) override {
-      const auto target = helios::tv::child_pid.load();
-      if (GetEnvironmentVariableW(L"HELIOS_PRIVATE_TV", nullptr, 0)) {
+      const bool private_tv = GetEnvironmentVariableW(L"HELIOS_PRIVATE_TV", nullptr, 0) != 0;
+      const auto target = private_tv ? helios::tv::private_source() : helios::tv::child_pid.load();
+      if (private_tv) {
         if (target != current) {
           pcm.close();
           current = target;
@@ -592,7 +593,7 @@ namespace platf::audio {
         if (now - next > std::chrono::milliseconds(30)) next = now;
         next += std::chrono::microseconds(out.size() * 1000000ULL / (channels * 48000));
         std::this_thread::sleep_until(next);
-        if (current && current == helios::tv::child_pid.load())
+        if (current && current == helios::tv::private_source())
           pcm.receive(out.data(), unsigned(out.size() / channels), channels);
         return capture_e::ok;
       }
