@@ -44,6 +44,7 @@ jobs:
           ./cmake-build-win/test-menu-chord.exe
           g++ -std=c++20 -DNOMINMAX -O2 -static helios/test-tv-game.cpp -o cmake-build-win/test-tv-game.exe -lole32 -luuid -lwinmm
           ./cmake-build-win/test-tv-game.exe
+          cygpath -w /ucrt64/bin >> "$GITHUB_PATH"
       - name: Package and check Helios
         shell: pwsh
         run: ./helios/package.ps1 -Test

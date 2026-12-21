@@ -12,7 +12,7 @@ Helios streams your primary Windows display to Moonlight. In Arcadia mode it sen
 
 ## Windows service
 
-Run the included install-service.ps1 as administrator from a verified extracted release. The automatic ArcadiaHelios service starts idle. Selecting Start host opts in to background hosting on your chosen IP, including after login. Stop host clears that choice. Use one dashboard at a time and close any older portable hosts first. To unregister without removing pairing data, run install-service.ps1 with -Remove as administrator.
+In Arcadia, use **Settings → Streaming → Windows setup** to install or update Helios. Arcadia checks the installed service version before requesting Windows administrator approval. The native setup preserves the existing pairings and home-network rules. To install a verified extracted release manually, run `helios-setup.exe --install` as administrator. The automatic ArcadiaHelios service starts idle. Selecting Start host opts in to background hosting on your chosen IP, including after login. Stop host clears that choice. Use one dashboard at a time and close any older portable hosts first. To unregister without removing pairing data, run install-service.ps1 with -Remove as administrator.
 
 ## Pair a TV
 
@@ -20,7 +20,7 @@ Use Moonlight's Add PC option and enter the IPv4 address shown by Helios. Automa
 
 On a home connection, Moonlight should discover **Arcadia Helios**. Select that PC to see **Arcadia** and any game tiles. If the TV's network filters multicast, use **Add PC** with the IPv4 address shown by Helios. **This PC only** disables discovery and cannot accept TV connections.
 
-By default the installer creates no firewall rules. To explicitly grant home access, run the administrator installer with both `-PrivateInterface` and `-PrivateSubnet` set to the private adapter's exact name and directly attached IPv4 subnet in CIDR notation. This limits inbound traffic to the installed host program, the selected interface and local address, the home subnet and the Private profile. Updates retain the scope and update the program path. Uninstall removes the managed rules. If your address changes, recheck the rules. Keep public access off.
+By default the installer creates no firewall rules. To explicitly grant home access, run the included firewall setup script `install-service.ps1` as administrator with both `-PrivateInterface` and `-PrivateSubnet` set to the private adapter's exact name and directly attached IPv4 subnet in CIDR notation. This limits inbound traffic to the installed host program, the selected interface and local address, the home subnet and the Private profile. Updates retain the scope and update the program path. Uninstall removes the managed rules. If your address changes, recheck the rules. Keep public access off.
 
 ## Controller
 

@@ -62,6 +62,32 @@ try {
     $include+=@(Get-ChildItem "$shaderRoot/shaders" -File -Recurse -Filter '*.hlsl' | ForEach-Object {
         'assets/'+[IO.Path]::GetRelativePath($shaderRoot,$_.FullName).Replace('\','/')
     })
+    # The elevated setup reads its runtime files from PE resources, so updates
+    # never copy loose executables from a user-writable download directory.
+    $payload = @($include | Where-Object {$_ -notin 'install-service.ps1','test-service.ps1'})
+    $setupDir = (New-Item -ItemType Directory -Path "$Build/setup-resources" -Force).FullName
+    $list = Join-Path $setupDir 'payload.txt'
+    [IO.File]::WriteAllLines($list, [string[]]$payload, [Text.Encoding]::ASCII)
+    $rc = Join-Path $setupDir 'payload.rc'
+    $lines = @('100 RCDATA "' + $list.Replace('\','/') + '"')
+    $resource = 101
+    foreach($leaf in $payload){
+        $inputFile = (Resolve-Path -LiteralPath (Join-Path $dist $leaf)).Path.Replace('\','/')
+        $lines += "$resource RCDATA " + '"' + $inputFile + '"'
+        $resource++
+    }
+    [IO.File]::WriteAllLines($rc, [string[]]$lines, [Text.UTF8Encoding]::new($false))
+    $windres = Get-Command windres.exe -ErrorAction Stop
+    $compiler = Get-Command g++.exe -ErrorAction Stop
+    $object = Join-Path $setupDir 'payload.o'
+    & $windres.Source -c 65001 -i $rc -o $object
+    if($LASTEXITCODE){throw 'Setup resource build failed'}
+    $setup = Join-Path $dist "$exe-setup.exe"
+    & $compiler.Source -std=c++20 -O2 -Wall -Wextra -Werror -static -municode -mwindows helios/install-service.cpp $object -o $setup -ladvapi32 -lole32 -loleaut32 -lshell32 -luuid
+    if($LASTEXITCODE){throw 'Native setup build failed'}
+    $check = Start-Process -FilePath (Resolve-Path -LiteralPath $setup).Path -ArgumentList '--verify-package' -Wait -PassThru -WindowStyle Hidden
+    if($check.ExitCode){throw 'Native setup payload verification failed'}
+    $include += "$exe-setup.exe"
     $zip=[IO.Compression.ZipArchive]::new([IO.File]::Create($artifact),[IO.Compression.ZipArchiveMode]::Create)
     try {
         foreach($leaf in $include) {
