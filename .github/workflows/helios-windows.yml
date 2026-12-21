@@ -18,7 +18,8 @@ jobs:
           git config core.longpaths true
           git submodule update --init --depth 1 third-party/build-deps third-party/Simple-Web-Server third-party/ViGEmClient third-party/glad third-party/libdisplaydevice third-party/libvirtualhid third-party/lizardbyte-common third-party/moonlight-common-c third-party/nvapi third-party/tray
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          git -C third-party/moonlight-common-c submodule update --init --recursive --depth 1 nanors
+          git -C third-party/moonlight-common-c submodule update --init --recursive --depth 1 enet nanors
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           git -C third-party/libvirtualhid submodule update --init --depth 1 third-party/lizardbyte-common
       - uses: msys2/setup-msys2@66cd2cce69caa17b53920067426061ca1de3a884
