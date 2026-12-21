@@ -18,6 +18,7 @@
 
 // local includes
 #include "helios/process_audio.h"
+#include "helios/tv_pcm.h"
 #include "helios/tv_game.h"
 #include "src/config.h"
 #include "src/logging.h"
@@ -565,6 +566,8 @@ namespace platf::audio {
   class game_mic_t final: public mic_t {
     helios::tv::game_audio stream;  ///< Only the verified emulator tree.
     unsigned channels;  ///< Opus layout.
+    tv_pcm::channel pcm;  ///< Dedicated TV stream, independent of mix and default device.
+    std::chrono::steady_clock::time_point next {};  ///< Packet deadline.
     DWORD current = 0;  ///< Last selection, including the silent library.
     ULONGLONG retry = 0;  ///< Backoff for unsupported devices.
     bool running = false;  ///< True once Windows has started application loopback.
@@ -578,6 +581,21 @@ namespace platf::audio {
     /** @brief Keep sending silence during library navigation or any activation failure. */
     capture_e sample(std::vector<float> &out) override {
       const auto target = helios::tv::child_pid.load();
+      if (GetEnvironmentVariableW(L"HELIOS_PRIVATE_TV", nullptr, 0)) {
+        if (target != current) {
+          pcm.close();
+          current = target;
+        }
+        if (current && !pcm.view) pcm.open(current, false);
+        std::fill(out.begin(), out.end(), 0.f);
+        const auto now = std::chrono::steady_clock::now();
+        if (now - next > std::chrono::milliseconds(30)) next = now;
+        next += std::chrono::microseconds(out.size() * 1000000ULL / (channels * 48000));
+        std::this_thread::sleep_until(next);
+        if (current && current == helios::tv::child_pid.load())
+          pcm.receive(out.data(), unsigned(out.size() / channels), channels);
+        return capture_e::ok;
+      }
       if (target != current) {
         stream.close();
         current = target;

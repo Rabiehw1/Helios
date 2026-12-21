@@ -83,6 +83,19 @@ static class Verify {
                 Check(!String.IsNullOrWhiteSpace(games.StartInfo.EnvironmentVariables["HELIOS_TV_LAUNCHER"]) &&
                     desktop.StartInfo.EnvironmentVariables["HELIOS_TV_LAUNCHER"]==null,"Only game mode selects the library for process audio");
             }
+            var flag=Path.Combine(dist,"private-tv.flag");
+            var preview=Path.Combine(dist,"arcadia-preview.txt");
+            if(File.Exists(flag)||File.Exists(preview))throw new Exception("Use a clean packaging directory.");
+            try {
+                File.WriteAllText(flag,"Reality");
+                File.WriteAllLines(preview,new[]{Path.Combine(home,"Arcadia.exe"),new string('0',64)});
+                using(var games=(Process)make.Invoke(null,new object[]{home,false}))
+                    Check(games.StartInfo.EnvironmentVariables["HELIOS_PRIVATE_TV"]=="1","Private preview selects the virtual monitor");
+                bool desktopBlocked=false;
+                try {make.Invoke(null,new object[]{home,true});}
+                catch(TargetInvocationException ex){desktopBlocked=ex.InnerException is InvalidDataException;}
+                Check(desktopBlocked,"Private TV refuses desktop mode");
+            }finally{File.Delete(flag);File.Delete(preview);}
             foreach(string ip in new[]{"0.0.0.0","::","8.8.8.8","127.0.0.1\nupnp = enabled"}) {
                 bool refused=false;
                 try {configure.Invoke(null,new object[]{home,ip,25000,true});}

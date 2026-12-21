@@ -68,5 +68,18 @@ int main() {
   if (helios::matches_output(unavailable, false)) {
     return 7;
   }
-  return 0;
+  SetEnvironmentVariableW(L"HELIOS_PRIVATE_TV", L"1");
+  MONITORINFOEXW tv {};
+  const bool ready = private_tv::locate(tv);
+  unsigned accepted = 0;
+  for (const auto &desc : outputs) {
+    bool selected = helios::matches_output(desc, true);
+    if (selected != helios::matches_output(desc, false, desc.DeviceName)) return 8;
+    if (selected) {
+      if (!ready || desc.Monitor == primary || _wcsicmp(tv.szDevice, desc.DeviceName)) return 9;
+      ++accepted;
+    }
+  }
+  std::printf("Private display ready=%d accepted=%u\n", int(ready), accepted);
+  return accepted == unsigned(ready) ? 0 : 10;
 }

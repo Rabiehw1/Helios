@@ -44,6 +44,7 @@ internal static class Host {
     internal static readonly string Root = Path.GetDirectoryName(typeof(Host).Assembly.Location);
     internal static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),Brand.Product);
     internal static readonly string Launcher = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),Brand.Publisher,Brand.Publisher+".exe");
+    internal static bool PrivateTV {get {return File.Exists(Path.Combine(Root,"private-tv.flag"));}}
     internal const string PreviewFile = "arcadia-preview.txt";
     internal const string Loopback = "127.0.0.1";
     internal static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
@@ -134,6 +135,12 @@ internal static class Host {
         // The protected broker only reads its own installer marker. The player helper
         // checks the selected executable and digest before each launch.
         psi.EnvironmentVariables.Remove("HELIOS_TV_LAUNCHER");
+        psi.EnvironmentVariables.Remove("HELIOS_PRIVATE_TV");
+        if (!service && PrivateTV) {
+            if (desktop || !File.Exists(Path.Combine(Root,PreviewFile)))
+                throw new InvalidDataException("Private TV requires game-only mode and a preview.");
+            psi.EnvironmentVariables["HELIOS_PRIVATE_TV"]="1";
+        }
         if(!service && !desktop){
             string marker=Path.Combine(Root,PreviewFile);
             string path=File.Exists(marker)?File.ReadLines(marker).First():Launcher;
@@ -207,16 +214,16 @@ internal static class Host {
         int.TryParse(Environment.GetEnvironmentVariable("SUNSHINE_CLIENT_WIDTH"),out width);
         int.TryParse(Environment.GetEnvironmentVariable("SUNSHINE_CLIENT_HEIGHT"),out height);
         Directory.CreateDirectory(Home);
-        string handoff=Path.Combine(Home,RequestName(launcher));
+        string handoff=Path.Combine(Home,PrivateTV?"tv-private-request.json":RequestName(launcher));
         string tmp=handoff+"."+Guid.NewGuid().ToString("N");
-        File.WriteAllText(tmp,Json.Serialize(new{width=width,height=height,game=game}),new UTF8Encoding(false));
+        File.WriteAllText(tmp,Json.Serialize(new{width=width,height=height,game=game,privateTV=PrivateTV}),new UTF8Encoding(false));
         if(File.Exists(handoff))File.Replace(tmp,handoff,null);else File.Move(tmp,handoff);
         using(var library=FindLibrary(launcher)) {
             if (library==null) {
-                Process.Start(new ProcessStartInfo(launcher,"--helios"){
+                Process.Start(new ProcessStartInfo(launcher,PrivateTV?"--helios-private":"--helios"){
                     WorkingDirectory=Path.GetDirectoryName(launcher),UseShellExecute=false
                 }).Dispose();
-            } else if(!resume) {
+            } else if(!resume && !PrivateTV) {
                 // Arcadia handles a reconnect itself. Do not raise a minimized library over an active game.
                 IntPtr window=library.MainWindowHandle;
                 if (IsIconic(window)) ShowWindowAsync(window,9);

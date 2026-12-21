@@ -7,6 +7,7 @@
 #include <string_view>
 #include <windows.h>
 #include <dxgi.h>
+#include "private_display.h"
 
 namespace helios {
   /**
@@ -20,6 +21,10 @@ namespace helios {
   inline bool matches_output(const DXGI_OUTPUT_DESC &desc, bool automatic, std::wstring_view selected = {}) {
     if (!desc.AttachedToDesktop) {
       return false;
+    }
+    if (GetEnvironmentVariableW(L"HELIOS_PRIVATE_TV", nullptr, 0)) {
+      MONITORINFOEXW tv {};
+      return private_tv::locate(tv) && !_wcsicmp(tv.szDevice, desc.DeviceName);
     }
     if (!automatic) {
       return selected.empty() || selected == desc.DeviceName;

@@ -36,6 +36,10 @@ Host settings, logs, the host certificate, private key and paired devices are ke
 
 For an isolated Arcadia test, run the installer with `-PreviewLauncher` and the absolute path to the matching preview's `arcadia.exe`. Both the Arcadia tile and individual games will use that build. The installer pins the executable location and SHA-256 digest for this service installation. Reinstall with the new preview path after rebuilding the preview. Run the installer without the preview option to restore the default library. Pairings are retained.
 
+### Independent TV pilot
+
+Use `-PrivateTV` together with `-PreviewLauncher` to select the Reality pilot. The preview needs exactly one extended, non-primary Virtual Display Driver monitor, a dedicated Arcadia preview, and Reality with the private-tv-v1 capability. Install the signed virtual adapter separately. This mode excludes desktop capture and listens for a local 48 kHz stereo stream from the active emulator. Keep Moonlight on stereo. Run the Windows display selector test before connecting. Physical desktop audio and other applications must stay off the TV during testing. The virtual display is part of the same Windows session. Keep other windows off that monitor. Remove the option on reinstall to revert to ordinary game streaming.
+
 ## Credits
 
 This Windows host is derived from Sunshine v2026.914.233613 at commit `63d35f702ee9e362e43263742981836ec0710384`. See LICENSE and NOTICE. The separate ViGEmBus installer is distributed unchanged with its own license. Source and build notes are in the Helios repository.

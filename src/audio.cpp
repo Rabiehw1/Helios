@@ -4,6 +4,7 @@
  */
 // standard includes
 #include <thread>
+#include <cstdlib>
 
 // lib includes
 #include <opus/opus_multistream.h>
@@ -209,7 +210,8 @@ namespace audio {
     }
 
     // Only the first to start a session may change the default sink
-    if (!ref->sink_flag->exchange(true, std::memory_order_acquire)) {
+    // The private TV producer bypasses Windows endpoints entirely.
+    if (!std::getenv("HELIOS_PRIVATE_TV") && !ref->sink_flag->exchange(true, std::memory_order_acquire)) {
       // If the selected sink is different than the current one, change sinks.
       ref->restore_sink = ref->sink.host != *sink;
       if (ref->restore_sink) {

@@ -6,6 +6,8 @@ param(
     [Parameter(ParameterSetName='Remove',Mandatory=$true)][switch]$Remove,
     [Parameter(ParameterSetName='Install')]
     [Parameter(ParameterSetName='LAN')][string]$PreviewLauncher,
+    [Parameter(ParameterSetName='Install')]
+    [Parameter(ParameterSetName='LAN')][switch]$PrivateTV,
     [Parameter(ParameterSetName='LAN',Mandatory=$true)][string]$PrivateInterface,
     [Parameter(ParameterSetName='LAN',Mandatory=$true)][string]$PrivateSubnet
 )
@@ -18,6 +20,7 @@ $owner=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $root=Join-Path ([Environment]::GetFolderPath('ProgramFiles')) $product
 $source=$PSScriptRoot
 # Preview selection is local and explicit. Do not put a user-controlled program into the service command line.
+if ($PrivateTV -and !$PreviewLauncher) { throw 'Private TV requires a dedicated preview launcher.' }
 if($PreviewLauncher){
     if($PreviewLauncher -notmatch '^[a-zA-Z]:\\' -or [IO.Path]::GetFileName($PreviewLauncher) -ne 'arcadia.exe' -or
         [IO.DriveInfo]::new([IO.Path]::GetPathRoot($PreviewLauncher)).DriveType -ne 'Fixed'){
@@ -144,6 +147,7 @@ New-Item -ItemType Directory -Path $folder|Out-Null
 if($PreviewLauncher){
     # Only this versioned installation selects the preview. Ordinary installs target the released launcher.
     [IO.File]::WriteAllLines((Join-Path $folder 'arcadia-preview.txt'),[string[]]@($preview.FullName,$digest))
+    if ($PrivateTV) { [IO.File]::WriteAllText((Join-Path $folder 'private-tv.flag'),'Reality') }
 }
 $assets=Join-Path $folder 'assets'
 New-Item -ItemType Directory -Path $assets|Out-Null
