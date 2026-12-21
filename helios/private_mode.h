@@ -7,6 +7,12 @@
 #include <cstdlib>
 
 namespace private_tv {
+  /** @brief Compare monitor bounds in physical pixels, even across Windows DPI changes. */
+  struct PhysicalPixels {
+    DPI_AWARENESS_CONTEXT previous = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    ~PhysicalPixels() { if (previous) SetThreadDpiAwarenessContext(previous); }
+  };
+
   /** @brief A mode supported by the dedicated driver. Zero indicates no match. */
   struct Mode {
     int width {}, height {}, hz {};
@@ -71,6 +77,7 @@ namespace private_tv {
 
     /** @brief Restore only the original virtual display, and only if this request changed it. */
     void rollback() {
+      PhysicalPixels pixels;
       if (changed) {
         apply(screen.szDevice,before);
         changed = false;
@@ -79,6 +86,7 @@ namespace private_tv {
 
     /** @brief Return the actual display mode, retaining the old mode for unsupported sizes. */
     bool match(Mode requested) {
+      PhysicalPixels pixels;
       if (!locate(screen)) return false;
       before = after = read_mode(screen.szDevice);
       if (!before.hz) return false;

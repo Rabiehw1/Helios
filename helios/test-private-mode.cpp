@@ -16,6 +16,7 @@ int main(int argc, char **argv) {
       choose({1920,1080,0},{},hd).hz || choose(hd,{},{1920,1080,0}).hz) return 1;
   std::puts("Mode selection tests passed");
   if (argc != 2 || std::strcmp(argv[1],"--live")) return 0;
+  PhysicalPixels pixels;
   MONITORINFOEXW screen {};
   if (!locate(screen)) return 2;
   const auto original = read_mode(screen.szDevice);
